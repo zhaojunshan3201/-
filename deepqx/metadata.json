@@ -1,0 +1,5 @@
+{
+  "name": "采油作业三区采油指标管理系统",
+  "description": "中国石油采油作业三区数据管理平台，提供自动曲线绘制、阈值报警与AI智能分析建议。",
+  "requestFramePermissions": []
+}

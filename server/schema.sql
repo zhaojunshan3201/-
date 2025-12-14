@@ -1,0 +1,233 @@
+CREATE TABLE IF NOT EXISTS users (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(50) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  role ENUM('user','admin') NOT NULL DEFAULT 'user',
+  phone VARCHAR(30),
+  group_name VARCHAR(50),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS forum_posts (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(200) NOT NULL,
+  content TEXT NOT NULL,
+  category VARCHAR(50) DEFAULT '技术攻关',
+  author_id INT NOT NULL,
+  views INT DEFAULT 0,
+  replies INT DEFAULT 0,
+  summary VARCHAR(400),
+  images JSON,
+  is_pinned TINYINT(1) DEFAULT 0,
+  status ENUM('published','archived') DEFAULT 'published',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (author_id) REFERENCES users(id)
+);
+
+CREATE TABLE IF NOT EXISTS forum_replies (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  post_id INT NOT NULL,
+  author_id INT NOT NULL,
+  content TEXT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (post_id) REFERENCES forum_posts(id),
+  FOREIGN KEY (author_id) REFERENCES users(id)
+);
+
+CREATE TABLE IF NOT EXISTS key_situations (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(200) NOT NULL,
+  category VARCHAR(50) NOT NULL,
+  date DATE NOT NULL,
+  publisher VARCHAR(100),
+  status VARCHAR(30),
+  details TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS problem_wells (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  well_no VARCHAR(50) NOT NULL,
+  block VARCHAR(50),
+  date DATE,
+  reason VARCHAR(50),
+  liquid DECIMAL(10,2),
+  oil DECIMAL(10,2),
+  advice VARCHAR(200),
+  predicted_gain DECIMAL(10,2),
+  normal_dynagraph_url VARCHAR(255),
+  current_dynagraph_url VARCHAR(255),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS daily_reports (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(200) NOT NULL,
+  month VARCHAR(20),
+  file_url VARCHAR(255) NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS production_indicators (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  metric_date DATE NOT NULL,
+  name VARCHAR(100) NOT NULL,
+  value DECIMAL(12,2) NOT NULL,
+  extra JSON,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+
+
+-- 网站内容配置表
+CREATE TABLE IF NOT EXISTS site_config (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  config_key VARCHAR(100) NOT NULL UNIQUE,
+  config_value TEXT,
+  config_type VARCHAR(50) DEFAULT 'text',
+  description VARCHAR(200),
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- 班组成员表
+CREATE TABLE IF NOT EXISTS team_members (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(50) NOT NULL,
+  gender VARCHAR(10),
+  age INT,
+  contact VARCHAR(30),
+  role VARCHAR(50),
+  avatar VARCHAR(255),
+  status VARCHAR(20) DEFAULT '在岗',
+  sort_order INT DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- 新闻头条表
+CREATE TABLE IF NOT EXISTS news_headlines (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(200) NOT NULL,
+  summary TEXT,
+  image_url VARCHAR(255),
+  link_url VARCHAR(255),
+  publish_date DATE,
+  is_active TINYINT(1) DEFAULT 1,
+  sort_order INT DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- 生产指标图表图片表
+CREATE TABLE IF NOT EXISTS indicator_charts (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  chart_key VARCHAR(50) NOT NULL UNIQUE,
+  title VARCHAR(100) NOT NULL,
+  image_url VARCHAR(255),
+  sort_order INT DEFAULT 0,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- 班组风采轮播图
+CREATE TABLE IF NOT EXISTS team_photos (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  image_url VARCHAR(255) NOT NULL,
+  title VARCHAR(100),
+  sort_order INT DEFAULT 0,
+  is_active TINYINT(1) DEFAULT 1,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 日常跟踪图表图片表
+CREATE TABLE IF NOT EXISTS tracking_charts (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  chart_key VARCHAR(50) NOT NULL UNIQUE,
+  title VARCHAR(100) NOT NULL,
+  image_url VARCHAR(255),
+  category VARCHAR(50) DEFAULT 'measure',
+  sort_order INT DEFAULT 0,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- 月度报表下载表
+CREATE TABLE IF NOT EXISTS monthly_reports (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  year INT NOT NULL,
+  month INT NOT NULL,
+  title VARCHAR(200),
+  file_url VARCHAR(255) NOT NULL,
+  category VARCHAR(50) DEFAULT 'occupied',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY year_month_cat (year, month, category)
+);
+
+-- 值班名单表
+CREATE TABLE IF NOT EXISTS duty_roster (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(50) NOT NULL,
+  position VARCHAR(50),
+  phone VARCHAR(30),
+  sort_order INT DEFAULT 0,
+  is_active TINYINT(1) DEFAULT 1,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- 值班覆盖表（手动指定某天的值班人员）
+CREATE TABLE IF NOT EXISTS duty_overrides (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  duty_date DATE NOT NULL UNIQUE,
+  name VARCHAR(50) NOT NULL,
+  position VARCHAR(50),
+  reason VARCHAR(200),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 措施井跟踪数据表
+CREATE TABLE IF NOT EXISTS measure_tracking_data (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  well_name VARCHAR(50) NOT NULL,
+  date DATE NOT NULL,
+  liquid DECIMAL(10,2),
+  oil DECIMAL(10,2),
+  mix_oil DECIMAL(10,2),
+  water_content DECIMAL(10,2),
+  gas DECIMAL(10,2),
+  station VARCHAR(50),
+  block VARCHAR(50),
+  note TEXT,
+  effectiveness VARCHAR(10),
+  pump_date DATE,
+  sight_date DATE,
+  measure_type_current VARCHAR(50),
+  measure_type_prev VARCHAR(50),
+  steam_injection DECIMAL(10,2),
+  drainage_period DECIMAL(10,2),
+  oil_current DECIMAL(10,2),
+  oil_prev DECIMAL(10,2),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_date (date),
+  INDEX idx_well (well_name)
+);
+
+-- 注汽井跟踪数据表（存储JSON格式的Excel数据）
+CREATE TABLE IF NOT EXISTS steam_injection_data (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  file_name VARCHAR(255) NOT NULL,
+  data_json LONGTEXT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+
+-- 对比分析数据表
+CREATE TABLE IF NOT EXISTS comparison_data (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  file_name VARCHAR(255) NOT NULL,
+  data_json LONGTEXT NOT NULL,
+  uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
