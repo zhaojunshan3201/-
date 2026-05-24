@@ -1,0 +1,8 @@
+
+{
+  "name": "Measures Team Attendance Pro",
+  "description": "A comprehensive attendance and workload management system for industrial measures teams, featuring pre-shift meeting tracking, leave balance analysis, and weekly well-duty compliance monitoring.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}

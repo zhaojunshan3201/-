@@ -50,7 +50,18 @@ const DailyTracking: React.FC = () => {
         normalDynagraph: w.normal_dynagraph_url, currentDynagraph: w.current_dynagraph_url,
       }));
       setProblemWells(mapped);
-    }).catch(() => setProblemWells(MOCK_PROBLEM_WELLS));
+    }).catch((error) => {
+      // 区分不同类型的错误
+      if (error.message && error.message.includes('超时')) {
+        console.error('问题井数据加载超时:', error);
+      } else if (error.message && error.message.includes('Failed to fetch')) {
+        console.error('无法连接到服务器加载问题井数据:', error);
+      } else {
+        console.error('加载问题井数据时发生未知错误:', error);
+      }
+      // 使用模拟数据作为后备
+      setProblemWells(MOCK_PROBLEM_WELLS);
+    });
 
     // 加载占产井图表
     api.getTrackingCharts('occupied').then(res => {
@@ -136,7 +147,9 @@ const DailyTracking: React.FC = () => {
       setMeasureForecastCharts(charts);
     }).catch(() => {});
 
-    api.getMonthlyReports('occupied').then(res => setMonthlyReports(res.items)).catch(() => {});
+    api.getMonthlyReports('occupied').then(res => setMonthlyReports(res.items)).catch((error) => {
+          console.error('加载月度报表数据失败:', error);
+        });
   }, []);
 
   // Reusable mini chart container - 图片自适应充满显示
@@ -153,15 +166,15 @@ const DailyTracking: React.FC = () => {
     </div>
   );
 
-  // 长方形图表容器 - 宽度大于高度
+  // 长方形图表容器 - 宽度大于高度，图片自适应完整显示
   const RectangleChart: React.FC<{title: string; imageUrl?: string; children: React.ReactNode}> = ({title, imageUrl, children}) => (
     <div className="bg-white p-4 rounded shadow border border-gray-200 flex flex-col">
        <h4 className="text-center font-bold text-gray-800 mb-3 text-sm border-b pb-2">{title}</h4>
-       <div className="w-full">
+       <div className="w-full flex items-center justify-center bg-gray-50 rounded" style={{aspectRatio: '16/9'}}>
          {imageUrl ? (
-           <img src={imageUrl} alt={title} className="w-full h-64 object-cover rounded" />
+           <img src={imageUrl} alt={title} className="max-w-full max-h-full object-contain" />
          ) : (
-           <div className="h-64">{children}</div>
+           <div className="w-full h-full">{children}</div>
          )}
        </div>
     </div>
@@ -175,9 +188,9 @@ const DailyTracking: React.FC = () => {
         return <SteamInjectionTracking />;
       case 'occupied-wells':
         return (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Charts Section */}
-            <div className="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="space-y-6">
+            {/* Charts Section - 2x2 Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {DEFAULT_OCCUPIED_CHARTS.map((cfg) => {
                 const chartData = occupiedCharts[cfg.key];
                 const displayTitle = chartData?.title || cfg.title;
@@ -196,23 +209,23 @@ const DailyTracking: React.FC = () => {
               })}
             </div>
             
-            {/* Download Section */}
+            {/* Download Section - 放在底部 */}
             <div className="bg-white p-5 rounded-lg shadow-md border-t-4 border-red-700">
               <div className="flex items-center justify-between mb-6 border-b pb-3">
                 <h3 className="font-bold text-gray-800 text-lg">报表下载中心</h3>
                 <FileDown className="text-red-700" size={24} />
               </div>
               <p className="text-sm text-gray-500 mb-4">请选择月份下载占产井详细数据表：</p>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-4 md:grid-cols-6 lg:grid-cols-12 gap-3">
                 {Array.from({length: 12}).map((_, i) => {
                   const report = monthlyReports.find(r => r.month === i + 1);
                   return report ? (
-                    <a key={i} href={getFullUrl(report.file_url)} target="_blank" rel="noreferrer" className="group flex items-center justify-center gap-2 py-2 px-3 border border-green-500 rounded bg-green-50 hover:bg-green-600 hover:text-white transition-all text-sm text-green-700">
+                    <a key={i} href={getFullUrl(report.file_url)} target="_blank" rel="noreferrer" className="group flex items-center justify-center gap-1 py-2 px-2 border border-green-500 rounded bg-green-50 hover:bg-green-600 hover:text-white transition-all text-sm text-green-700">
                       <FileText size={14} />
                       {i + 1}月 ✓
                     </a>
                   ) : (
-                    <button key={i} disabled className="flex items-center justify-center gap-2 py-2 px-3 border border-gray-200 rounded bg-gray-50 text-gray-400 text-sm cursor-not-allowed">
+                    <button key={i} disabled className="flex items-center justify-center gap-1 py-2 px-2 border border-gray-200 rounded bg-gray-50 text-gray-400 text-sm cursor-not-allowed">
                       <FileText size={14} />
                       {i + 1}月
                     </button>
@@ -248,7 +261,7 @@ const DailyTracking: React.FC = () => {
                        <td className="p-3 text-center text-gray-500">{index + 1}</td>
                        <td className="p-3 font-bold text-gray-800">{well.wellNo}</td>
                        <td className="p-3">{well.block}</td>
-                       <td className="p-3 whitespace-nowrap text-gray-500">{well.date}</td>
+                       <td className="p-3 whitespace-nowrap text-gray-500">{well.date ? well.date.split('T')[0] : ''}</td>
                        <td className="p-3">
                          <span className={`px-2 py-1 rounded text-xs font-medium border
                            ${well.reason === '泵漏' ? 'bg-red-50 text-red-700 border-red-200' : 

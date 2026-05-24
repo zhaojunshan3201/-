@@ -116,7 +116,7 @@ const SteamInjectionTracking: React.FC = () => {
         console.log('[SteamInjection] Processed data headers:', processed.headers);
         console.log('[SteamInjection] Processed data sample:', processed.data[0]);
         setDataSet(processed);
-        showNotification(`数据加载成功 (${fileName}, ${actualData.length}条)`, 'success');
+        showNotification('数据加载成功', 'success');
       } else {
         // 使用模拟数据
         setDataSet(generateMockSteamInjectionData());

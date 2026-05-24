@@ -1,7 +1,6 @@
 import { Router } from 'express';
-import { pool } from '../db';
+import { getDb } from '../db';
 import { requireAuth, requireAdmin } from '../middleware/auth';
-import { ResultSetHeader } from 'mysql2';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
@@ -26,17 +25,19 @@ const excelUpload = multer({ storage: excelStorage });
 
 // 重点情况
 router.get('/situations', async (_req, res) => {
-  const [rows] = await pool.query('SELECT * FROM key_situations ORDER BY date DESC');
+  const db = await getDb();
+  const rows = await db.all('SELECT * FROM key_situations ORDER BY date DESC');
   res.json({ items: rows });
 });
 
 router.post('/situations', requireAuth, requireAdmin, async (req, res) => {
+  const db = await getDb();
   const { name, category, date, publisher, status, details } = req.body;
   // 必填字段验证
   if (!name || !category || !date) {
     return res.status(400).json({ message: 'name, category, date 必填' });
   }
-  await pool.query(
+  await db.run(
     'INSERT INTO key_situations (name, category, date, publisher, status, details) VALUES (?,?,?,?,?,?)',
     [name, category, date, publisher, status, details]
   );
@@ -44,22 +45,24 @@ router.post('/situations', requireAuth, requireAdmin, async (req, res) => {
 });
 
 router.patch('/situations/:id', requireAuth, requireAdmin, async (req, res) => {
+  const db = await getDb();
   const id = Number(req.params.id);
   const { name, category, date, publisher, status, details } = req.body;
-  const [result] = await pool.query<ResultSetHeader>(
+  const result = await db.run(
     'UPDATE key_situations SET name=?, category=?, date=?, publisher=?, status=?, details=? WHERE id=?',
     [name, category, date, publisher, status, details, id]
   );
-  if (result.affectedRows === 0) {
+  if (result.changes === 0) {
     return res.status(404).json({ message: '资源不存在' });
   }
   res.json({ message: '更新成功' });
 });
 
 router.delete('/situations/:id', requireAuth, requireAdmin, async (req, res) => {
+  const db = await getDb();
   const id = Number(req.params.id);
-  const [result] = await pool.query<ResultSetHeader>('DELETE FROM key_situations WHERE id=?', [id]);
-  if (result.affectedRows === 0) {
+  const result = await db.run('DELETE FROM key_situations WHERE id=?', [id]);
+  if (result.changes === 0) {
     return res.status(404).json({ message: '资源不存在' });
   }
   res.json({ message: '删除成功' });
@@ -67,17 +70,19 @@ router.delete('/situations/:id', requireAuth, requireAdmin, async (req, res) => 
 
 // 问题井
 router.get('/problem-wells', async (_req, res) => {
-  const [rows] = await pool.query('SELECT * FROM problem_wells ORDER BY date DESC');
+  const db = await getDb();
+  const rows = await db.all('SELECT * FROM problem_wells ORDER BY date DESC');
   res.json({ items: rows });
 });
 
 router.post('/problem-wells', requireAuth, requireAdmin, async (req, res) => {
+  const db = await getDb();
   const { well_no, block, date, reason, liquid, oil, advice, predicted_gain, normal_dynagraph_url, current_dynagraph_url } = req.body;
   // 必填字段验证
   if (!well_no) {
     return res.status(400).json({ message: 'well_no 必填' });
   }
-  await pool.query(
+  await db.run(
     'INSERT INTO problem_wells (well_no, block, date, reason, liquid, oil, advice, predicted_gain, normal_dynagraph_url, current_dynagraph_url) VALUES (?,?,?,?,?,?,?,?,?,?)',
     [well_no, block, date, reason, liquid, oil, advice, predicted_gain, normal_dynagraph_url, current_dynagraph_url]
   );
@@ -85,22 +90,24 @@ router.post('/problem-wells', requireAuth, requireAdmin, async (req, res) => {
 });
 
 router.patch('/problem-wells/:id', requireAuth, requireAdmin, async (req, res) => {
+  const db = await getDb();
   const id = Number(req.params.id);
   const { well_no, block, date, reason, liquid, oil, advice, predicted_gain, normal_dynagraph_url, current_dynagraph_url } = req.body;
-  const [result] = await pool.query<ResultSetHeader>(
+  const result = await db.run(
     'UPDATE problem_wells SET well_no=?, block=?, date=?, reason=?, liquid=?, oil=?, advice=?, predicted_gain=?, normal_dynagraph_url=?, current_dynagraph_url=? WHERE id=?',
     [well_no, block, date, reason, liquid, oil, advice, predicted_gain, normal_dynagraph_url, current_dynagraph_url, id]
   );
-  if (result.affectedRows === 0) {
+  if (result.changes === 0) {
     return res.status(404).json({ message: '资源不存在' });
   }
   res.json({ message: '更新成功' });
 });
 
 router.delete('/problem-wells/:id', requireAuth, requireAdmin, async (req, res) => {
+  const db = await getDb();
   const id = Number(req.params.id);
-  const [result] = await pool.query<ResultSetHeader>('DELETE FROM problem_wells WHERE id=?', [id]);
-  if (result.affectedRows === 0) {
+  const result = await db.run('DELETE FROM problem_wells WHERE id=?', [id]);
+  if (result.changes === 0) {
     return res.status(404).json({ message: '资源不存在' });
   }
   res.json({ message: '删除成功' });
@@ -108,17 +115,19 @@ router.delete('/problem-wells/:id', requireAuth, requireAdmin, async (req, res) 
 
 // 生产指标
 router.get('/production/indicators', async (_req, res) => {
-  const [rows] = await pool.query('SELECT * FROM production_indicators ORDER BY metric_date DESC');
+  const db = await getDb();
+  const rows = await db.all('SELECT * FROM production_indicators ORDER BY metric_date DESC');
   res.json({ items: rows });
 });
 
 router.post('/production/indicators', requireAuth, requireAdmin, async (req, res) => {
+  const db = await getDb();
   const { metric_date, name, value, extra } = req.body;
   // 必填字段验证
   if (!metric_date || !name || value === undefined || value === null) {
     return res.status(400).json({ message: 'metric_date, name, value 必填' });
   }
-  await pool.query(
+  await db.run(
     'INSERT INTO production_indicators (metric_date, name, value, extra) VALUES (?,?,?,?)',
     [metric_date, name, value, JSON.stringify(extra || {})]
   );
@@ -126,22 +135,24 @@ router.post('/production/indicators', requireAuth, requireAdmin, async (req, res
 });
 
 router.patch('/production/indicators/:id', requireAuth, requireAdmin, async (req, res) => {
+  const db = await getDb();
   const id = Number(req.params.id);
   const { metric_date, name, value, extra } = req.body;
-  const [result] = await pool.query<ResultSetHeader>(
+  const result = await db.run(
     'UPDATE production_indicators SET metric_date=?, name=?, value=?, extra=? WHERE id=?',
     [metric_date, name, value, JSON.stringify(extra || {}), id]
   );
-  if (result.affectedRows === 0) {
+  if (result.changes === 0) {
     return res.status(404).json({ message: '资源不存在' });
   }
   res.json({ message: '更新成功' });
 });
 
 router.delete('/production/indicators/:id', requireAuth, requireAdmin, async (req, res) => {
+  const db = await getDb();
   const id = Number(req.params.id);
-  const [result] = await pool.query<ResultSetHeader>('DELETE FROM production_indicators WHERE id=?', [id]);
-  if (result.affectedRows === 0) {
+  const result = await db.run('DELETE FROM production_indicators WHERE id=?', [id]);
+  if (result.changes === 0) {
     return res.status(404).json({ message: '资源不存在' });
   }
   res.json({ message: '删除成功' });
@@ -149,17 +160,19 @@ router.delete('/production/indicators/:id', requireAuth, requireAdmin, async (re
 
 // 报表
 router.get('/reports', async (_req, res) => {
-  const [rows] = await pool.query('SELECT * FROM daily_reports ORDER BY created_at DESC');
+  const db = await getDb();
+  const rows = await db.all('SELECT * FROM daily_reports ORDER BY created_at DESC');
   res.json({ items: rows });
 });
 
 router.post('/reports', requireAuth, requireAdmin, async (req, res) => {
+  const db = await getDb();
   const { title, month, file_url } = req.body;
   // 必填字段验证
   if (!title || !file_url) {
     return res.status(400).json({ message: 'title, file_url 必填' });
   }
-  await pool.query(
+  await db.run(
     'INSERT INTO daily_reports (title, month, file_url) VALUES (?,?,?)',
     [title, month, file_url]
   );
@@ -167,22 +180,24 @@ router.post('/reports', requireAuth, requireAdmin, async (req, res) => {
 });
 
 router.patch('/reports/:id', requireAuth, requireAdmin, async (req, res) => {
+  const db = await getDb();
   const id = Number(req.params.id);
   const { title, month, file_url } = req.body;
-  const [result] = await pool.query<ResultSetHeader>(
+  const result = await db.run(
     'UPDATE daily_reports SET title=?, month=?, file_url=? WHERE id=?',
     [title, month, file_url, id]
   );
-  if (result.affectedRows === 0) {
+  if (result.changes === 0) {
     return res.status(404).json({ message: '资源不存在' });
   }
   res.json({ message: '更新成功' });
 });
 
 router.delete('/reports/:id', requireAuth, requireAdmin, async (req, res) => {
+  const db = await getDb();
   const id = Number(req.params.id);
-  const [result] = await pool.query<ResultSetHeader>('DELETE FROM daily_reports WHERE id=?', [id]);
-  if (result.affectedRows === 0) {
+  const result = await db.run('DELETE FROM daily_reports WHERE id=?', [id]);
+  if (result.changes === 0) {
     return res.status(404).json({ message: '资源不存在' });
   }
   res.json({ message: '删除成功' });
@@ -192,14 +207,14 @@ router.delete('/reports/:id', requireAuth, requireAdmin, async (req, res) => {
 
 // 获取已上传的 Excel 数据
 router.get('/production/excel-data', async (_req, res) => {
+  const db = await getDb();
   try {
-    const [rows] = await pool.query(
+    const rows = await db.all(
       'SELECT config_value FROM site_config WHERE config_key = ?',
       ['indicator_excel_data']
     );
-    const result = rows as any[];
-    if (result.length > 0 && result[0].config_value) {
-      const data = JSON.parse(result[0].config_value);
+    if (rows.length > 0 && rows[0].config_value) {
+      const data = JSON.parse(rows[0].config_value);
       return res.json({ data });
     }
     return res.json({ data: [] });
@@ -211,13 +226,14 @@ router.get('/production/excel-data', async (_req, res) => {
 
 // 上传并解析 Excel 文件
 router.post('/production/excel-upload', requireAuth, requireAdmin, excelUpload.single('file'), async (req, res) => {
+  const db = await getDb();
   try {
     if (!req.file) {
       return res.status(400).json({ message: '请上传文件' });
     }
 
     const filePath = req.file.path;
-    
+
     // 解析 Excel 文件
     const workbook = XLSX.readFile(filePath);
     const sheetName = workbook.SheetNames[0];
@@ -250,11 +266,11 @@ router.post('/production/excel-upload', requireAuth, requireAdmin, excelUpload.s
 
     // 保存到数据库
     const dataJson = JSON.stringify(cleanedData);
-    await pool.query(
-      `INSERT INTO site_config (config_key, config_value, config_type) 
-       VALUES (?, ?, 'json') 
-       ON DUPLICATE KEY UPDATE config_value = ?, updated_at = NOW()`,
-      ['indicator_excel_data', dataJson, dataJson]
+    await db.run(
+      `INSERT INTO site_config (config_key, config_value, config_type)
+       VALUES (?, ?, 'json')
+       ON CONFLICT(config_key) DO UPDATE SET config_value = excluded.config_value, updated_at = datetime('now','localtime')`,
+      ['indicator_excel_data', dataJson]
     );
 
     return res.json({ message: '上传成功', data: cleanedData });
@@ -265,4 +281,3 @@ router.post('/production/excel-upload', requireAuth, requireAdmin, excelUpload.s
 });
 
 export default router;
-

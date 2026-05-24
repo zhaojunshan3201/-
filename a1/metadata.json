@@ -1,0 +1,8 @@
+{
+  "name": "氮气辅助蒸汽吞吐仿真平台",
+  "description": "一个用于演示和分析注氮气辅助蒸汽吞吐技术（NASHP）原理的交互式三维可视化与AI辅助教学平台。",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}

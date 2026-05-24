@@ -1,0 +1,5 @@
+{
+  "name": "油井碰泵原理演示系统 (Oil Well Pump Tagging Simulator)",
+  "description": "一个交互式的油井抽油泵工作原理及‘碰泵’工艺演示系统，展示抽油机上冲程、下冲程过程中的阀门动作及碰泵对泵效和防垢的作用。",
+  "requestFramePermissions": []
+}

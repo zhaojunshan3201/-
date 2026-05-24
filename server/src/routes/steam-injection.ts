@@ -1,5 +1,5 @@
 import express, { Request, Response } from 'express';
-import { pool } from '../db';
+import { getDb } from '../db';
 import { requireAuth, requireAdmin } from '../middleware/auth';
 import * as XLSX from 'xlsx';
 import multer from 'multer';
@@ -7,17 +7,15 @@ import multer from 'multer';
 const router = express.Router();
 const excelUpload = multer({ storage: multer.memoryStorage() });
 
-// 获取注汽井数据
-router.get('/data', requireAuth, async (_req: Request, res: Response) => {
+// 获取注汽井数据 - 公开访问
+router.get('/data', async (_req: Request, res: Response) => {
   try {
-    const result = await pool.query(
+    const db = await getDb();
+    const rows = await db.all(
       'SELECT * FROM steam_injection_data ORDER BY created_at DESC LIMIT 1'
     );
-    
-    // MySQL2 返回 [rows, fields]
-    const rows = Array.isArray(result) ? result[0] : result;
-    
-    if (rows && Array.isArray(rows) && rows.length > 0) {
+
+    if (rows && rows.length > 0) {
       const data = rows[0] as any;
       try {
         const parsedData = JSON.parse(data.data_json);
@@ -106,7 +104,8 @@ router.post('/upload', requireAuth, requireAdmin, excelUpload.single('file'), as
       data: jsonData
     });
 
-    await pool.query(
+    const db = await getDb();
+    await db.run(
       'INSERT INTO steam_injection_data (file_name, data_json) VALUES (?, ?)',
       [fileName, dataJson]
     );

@@ -3,6 +3,7 @@ import { Plus, Upload, Trash2, Edit, Users, MessageSquare, Pin, Archive, Newspap
 import { useAuth } from '../context/AuthContext';
 import { api, getFullUrl } from '../api';
 import { KeySituation, ProblemWell, ProductionIndicator } from '../types';
+import RichTextEditor from '../components/RichTextEditor';
 
 // 生产指标图表配置
 const CHART_CONFIGS = [
@@ -54,7 +55,7 @@ const AdminPanel: React.FC = () => {
   const [reportMonth, setReportMonth] = useState('');
   const [reportFile, setReportFile] = useState<File | null>(null);
   const [userForm, setUserForm] = useState({ username: '', password: '', role: 'user', phone: '', group_name: '' });
-  const [newsForm, setNewsForm] = useState({ title: '', summary: '', image_url: '', publish_date: '', is_active: 1 });
+  const [newsForm, setNewsForm] = useState({ title: '', summary: '', content: '', image_url: '', publish_date: '', author: '', is_active: 1 });
   const [memberForm, setMemberForm] = useState({ name: '', gender: '男', age: '', contact: '', role: '', avatar: '', status: '在岗' });
   const [dutyForm, setDutyForm] = useState({ name: '', position: '', phone: '', sort_order: '' });
   const [overrideForm, setOverrideForm] = useState({ duty_date: '', name: '', position: '', reason: '' });
@@ -103,11 +104,11 @@ const AdminPanel: React.FC = () => {
   if (!user) return <div className="bg-white p-6 rounded shadow border">请先登录。</div>;
   if (user.role !== 'admin') return <div className="bg-white p-6 rounded shadow border">仅管理员可访问。</div>;
 
-  // 分组的tabs结构
+  // 分组的tabs结构 - 活泼多彩配色
   const tabGroups = [
     {
       name: '内容管理',
-      colorClass: 'bg-gradient-to-r from-blue-500 to-blue-600',
+      colorClass: 'bg-gradient-to-r from-indigo-500 to-purple-500',
       tabs: [
         { id: 'news', label: '新闻头条', icon: Newspaper },
         { id: 'team-intro', label: '班组介绍', icon: FileText },
@@ -116,7 +117,7 @@ const AdminPanel: React.FC = () => {
     },
     {
       name: '图表管理',
-      colorClass: 'bg-gradient-to-r from-green-500 to-green-600',
+      colorClass: 'bg-gradient-to-r from-cyan-500 to-blue-500',
       tabs: [
         { id: 'tracking-charts', label: '跟踪图表', icon: Image },
         { id: 'monthly-reports', label: '月度报表', icon: Upload },
@@ -125,7 +126,7 @@ const AdminPanel: React.FC = () => {
     },
     {
       name: '数据管理',
-      colorClass: 'bg-gradient-to-r from-purple-500 to-purple-600',
+      colorClass: 'bg-gradient-to-r from-emerald-500 to-teal-500',
       tabs: [
         { id: 'chart-images', label: '生产指标数据', icon: BarChart3 },
         { id: 'measure-data', label: '措施井数据', icon: Upload },
@@ -135,7 +136,7 @@ const AdminPanel: React.FC = () => {
     },
     {
       name: '生产管理',
-      colorClass: 'bg-gradient-to-r from-orange-500 to-orange-600',
+      colorClass: 'bg-gradient-to-r from-amber-500 to-orange-500',
       tabs: [
         { id: 'situations', label: '重点情况', icon: Plus },
         { id: 'wells', label: '问题井', icon: Image },
@@ -144,7 +145,7 @@ const AdminPanel: React.FC = () => {
     },
     {
       name: '系统管理',
-      colorClass: 'bg-gradient-to-r from-indigo-500 to-indigo-600',
+      colorClass: 'bg-gradient-to-r from-rose-500 to-pink-500',
       tabs: [
         { id: 'duty', label: '值班管理', icon: Users },
         { id: 'forum', label: '论坛管理', icon: MessageSquare },
@@ -178,7 +179,7 @@ const AdminPanel: React.FC = () => {
       } else {
         await api.createNews(payload);
       }
-      setNewsForm({ title: '', summary: '', image_url: '', publish_date: '', is_active: 1 });
+      setNewsForm({ title: '', summary: '', image_url: '', publish_date: '', author: '', is_active: 1 });
       setEditNewsId(null);
       reload();
     } catch (err: any) { alert(err.message); }
@@ -246,21 +247,30 @@ const AdminPanel: React.FC = () => {
 
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
-      {/* 后台管理头部 */}
-      <div className="bg-gradient-to-r from-indigo-600 to-indigo-800 text-white p-6 shadow-lg">
-        <div className="max-w-7xl mx-auto">
-          <h1 className="text-3xl font-bold mb-2">🔧 后台管理系统</h1>
-          <p className="text-indigo-200 text-sm">辽河油田生产管理系统 - 管理员控制面板</p>
+    <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50">
+      {/* 后台管理头部 - 现代渐变风格 */}
+      <div className="bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 text-white p-6 shadow-lg">
+        <div className="max-w-7xl mx-auto flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold mb-1 flex items-center gap-2">
+              <span className="bg-white/20 backdrop-blur p-1.5 rounded-lg">⚙️</span>
+              后台管理系统
+            </h1>
+            <p className="text-indigo-200 text-sm">辽河油田生产管理系统 · 管理员控制面板</p>
+          </div>
+          <div className="text-right text-sm">
+            <div className="text-indigo-100">当前用户: <span className="text-amber-300 font-medium">{user?.username}</span></div>
+            <div className="text-indigo-300 text-xs mt-1">{new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })}</div>
+          </div>
         </div>
       </div>
 
       <div className="max-w-7xl mx-auto p-6 space-y-6">
-        {/* 分组导航 */}
+        {/* 分组导航 - 多彩卡片风格 */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
           {tabGroups.map(group => (
-            <div key={group.name} className="bg-white rounded-lg shadow-md border-t-4 border-indigo-500 overflow-hidden">
-              <div className={`${group.colorClass} text-white px-4 py-2 font-bold text-sm`}>
+            <div key={group.name} className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow">
+              <div className={`${group.colorClass} text-white px-4 py-2.5 font-medium text-sm`}>
                 {group.name}
               </div>
               <div className="p-2 space-y-1">
@@ -268,10 +278,10 @@ const AdminPanel: React.FC = () => {
                   <button
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`w-full flex items-center gap-2 px-3 py-2 text-sm font-medium rounded transition-all ${
+                    className={`w-full flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg transition-all ${
                       activeTab === tab.id
-                        ? 'bg-indigo-600 text-white shadow-md'
-                        : 'text-gray-700 hover:bg-indigo-50 hover:text-indigo-700'
+                        ? 'bg-indigo-600 text-white shadow-sm'
+                        : 'text-gray-600 hover:bg-indigo-50 hover:text-indigo-700'
                     }`}
                   >
                     <tab.icon size={14} />
@@ -283,20 +293,20 @@ const AdminPanel: React.FC = () => {
           ))}
         </div>
 
-        {/* 内容区域 */}
-        <div className="bg-white rounded-lg shadow-lg border border-slate-200">
-          <div className="bg-gradient-to-r from-indigo-50 to-slate-50 px-6 py-4 border-b border-slate-200">
+        {/* 内容区域 - 清爽白色背景 */}
+        <div className="bg-white rounded-xl shadow-sm border border-gray-100">
+          <div className="bg-gradient-to-r from-gray-50 to-indigo-50/30 px-6 py-4 border-b border-gray-100 rounded-t-xl">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 {tabs.find(t => t.id === activeTab)?.icon && (
-                  <div className="bg-indigo-600 text-white p-2 rounded-lg">
+                  <div className="bg-gradient-to-br from-indigo-500 to-purple-600 text-white p-2 rounded-lg shadow-sm">
                     {React.createElement(tabs.find(t => t.id === activeTab)!.icon, { size: 20 })}
                   </div>
                 )}
-                <h2 className="text-2xl font-bold text-slate-800">{tabs.find(t => t.id === activeTab)?.label}</h2>
+                <h2 className="text-xl font-bold text-gray-800">{tabs.find(t => t.id === activeTab)?.label}</h2>
               </div>
               <input 
-                className="border border-slate-300 px-4 py-2 rounded-lg text-sm w-64 focus:outline-none focus:ring-2 focus:ring-indigo-500" 
+                className="border border-gray-200 px-4 py-2 rounded-lg text-sm w-64 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white" 
                 placeholder="搜索..." 
                 value={search} 
                 onChange={e => setSearch(e.target.value)} 
@@ -309,12 +319,27 @@ const AdminPanel: React.FC = () => {
         {/* 新闻头条管理 */}
         {activeTab === 'news' && (
           <>
-            <form className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4" onSubmit={submitNews}>
-              <input className="border p-2 rounded" placeholder="标题" value={newsForm.title} onChange={e => setNewsForm({...newsForm, title: e.target.value})} required />
-              <input className="border p-2 rounded" type="date" value={newsForm.publish_date} onChange={e => setNewsForm({...newsForm, publish_date: e.target.value})} />
-              <textarea className="border p-2 rounded md:col-span-2" placeholder="摘要" rows={2} value={newsForm.summary} onChange={e => setNewsForm({...newsForm, summary: e.target.value})} />
+            <form className="space-y-4 mb-6" onSubmit={submitNews}>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <input className="border p-2 rounded" placeholder="标题" value={newsForm.title} onChange={e => setNewsForm({...newsForm, title: e.target.value})} required />
+                <input className="border p-2 rounded" type="date" value={newsForm.publish_date} onChange={e => setNewsForm({...newsForm, publish_date: e.target.value})} />
+                <input className="border p-2 rounded" placeholder="报道人" value={newsForm.author} onChange={e => setNewsForm({...newsForm, author: e.target.value})} />
+              </div>
+              <textarea className="border p-2 rounded w-full" placeholder="摘要（显示在新闻列表中）" rows={2} value={newsForm.summary} onChange={e => setNewsForm({...newsForm, summary: e.target.value})} />
+              
+              {/* 富文本编辑器 - 新闻正文 */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">新闻正文（支持图片、视频、音频）</label>
+                <RichTextEditor 
+                  value={newsForm.content} 
+                  onChange={(content) => setNewsForm({...newsForm, content})}
+                  placeholder="请输入新闻正文内容，可插入图片、视频、音频..."
+                  minHeight={300}
+                />
+              </div>
+              
               <div className="flex gap-2 items-center">
-                <input className="border p-2 rounded flex-1" placeholder="图片URL" value={newsForm.image_url} onChange={e => setNewsForm({...newsForm, image_url: e.target.value})} />
+                <input className="border p-2 rounded flex-1" placeholder="封面图片URL" value={newsForm.image_url} onChange={e => setNewsForm({...newsForm, image_url: e.target.value})} />
                 <input type="file" accept="image/*" className="text-sm" onChange={async e => {
                   const file = e.target.files?.[0];
                   if (file) {
@@ -323,13 +348,15 @@ const AdminPanel: React.FC = () => {
                   }
                 }} />
               </div>
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={!!newsForm.is_active} onChange={e => setNewsForm({...newsForm, is_active: e.target.checked ? 1 : 0})} />
-                <span>启用</span>
-              </label>
-              <div className="md:col-span-2 flex justify-end gap-2">
-                {editNewsId && <button type="button" onClick={() => { setEditNewsId(null); setNewsForm({ title: '', summary: '', image_url: '', publish_date: '', is_active: 1 }); }} className="px-4 py-2 border rounded">取消</button>}
-                <button className="bg-red-700 text-white px-4 py-2 rounded hover:bg-red-800" disabled={uploading}>{uploading ? '上传中...' : (editNewsId ? '保存' : '添加')}</button>
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={!!newsForm.is_active} onChange={e => setNewsForm({...newsForm, is_active: e.target.checked ? 1 : 0})} />
+                  <span>启用</span>
+                </label>
+                <div className="flex gap-2">
+                  {editNewsId && <button type="button" onClick={() => { setEditNewsId(null); setNewsForm({ title: '', summary: '', content: '', image_url: '', publish_date: '', author: '', is_active: 1 }); }} className="px-4 py-2 border rounded">取消</button>}
+                  <button className="bg-gradient-to-r from-indigo-500 to-purple-600 text-white px-4 py-2 rounded-lg hover:from-indigo-600 hover:to-purple-700 shadow-sm" disabled={uploading}>{uploading ? '上传中...' : (editNewsId ? '保存' : '添加')}</button>
+                </div>
               </div>
             </form>
             <div className="space-y-2 max-h-96 overflow-y-auto">
@@ -339,11 +366,11 @@ const AdminPanel: React.FC = () => {
                     {n.image_url && <img src={getFullUrl(n.image_url)} alt="" className="w-16 h-10 object-cover rounded" />}
                     <div>
                       <div className="font-medium">{n.title}</div>
-                      <div className="text-xs text-gray-500">{n.publish_date} {n.is_active ? '✅启用' : '❌禁用'}</div>
+                      <div className="text-xs text-gray-500">{n.publish_date} {n.is_active ? '✅启用' : '❌禁用'} {n.content ? '📝有正文' : '📄无正文'}</div>
                     </div>
                   </div>
                   <div className="flex gap-2">
-                    <button onClick={() => { setEditNewsId(n.id); setNewsForm({ title: n.title, summary: n.summary || '', image_url: n.image_url || '', publish_date: n.publish_date || '', is_active: n.is_active }); }} className="text-blue-600 text-xs flex items-center gap-1"><Edit size={14}/>编辑</button>
+                    <button onClick={() => { setEditNewsId(n.id); setNewsForm({ title: n.title, summary: n.summary || '', content: n.content || '', image_url: n.image_url || '', publish_date: n.publish_date || '', author: n.author || '', is_active: n.is_active }); }} className="text-blue-600 text-xs flex items-center gap-1"><Edit size={14}/>编辑</button>
                     <button onClick={() => handleDeleteNews(n.id)} className="text-red-600 text-xs flex items-center gap-1"><Trash2 size={14}/>删除</button>
                   </div>
                 </div>
@@ -358,7 +385,7 @@ const AdminPanel: React.FC = () => {
           <div className="space-y-6">
             {/* 网站 Logo 设置 */}
             <div className="border rounded p-4">
-              <h3 className="font-bold mb-3 border-l-4 border-red-700 pl-2">🏢 网站 Logo 设置</h3>
+              <h3 className="font-bold mb-3 border-l-4 border-indigo-500 pl-2">🏢 网站 Logo 设置</h3>
               <div className="flex items-center gap-6">
                 <div className="w-20 h-20 border-2 border-dashed border-gray-300 rounded-lg flex items-center justify-center overflow-hidden bg-gray-50">
                   {siteConfig.site_logo ? (
@@ -387,7 +414,7 @@ const AdminPanel: React.FC = () => {
                           }
                         }
                       }} />
-                      <span className="px-4 py-2 bg-red-700 text-white rounded text-sm hover:bg-red-800 cursor-pointer">
+                      <span className="px-4 py-2 bg-gradient-to-r from-indigo-500 to-purple-600 text-white rounded-lg text-sm hover:from-indigo-600 hover:to-purple-700 cursor-pointer shadow-sm">
                         {uploading ? '上传中...' : '上传 Logo'}
                       </span>
                     </label>
@@ -437,7 +464,7 @@ const AdminPanel: React.FC = () => {
               <h3 className="font-bold mb-3">班组简介内容</h3>
               <textarea className="border p-2 rounded w-full h-40" placeholder="班组简介内容..." value={siteConfig.team_intro || ''} onChange={e => setSiteConfig({...siteConfig, team_intro: e.target.value})} />
               <div className="flex justify-end mt-2">
-                <button onClick={() => api.setSiteConfig('team_intro', siteConfig.team_intro || '').then(reload)} className="bg-red-700 text-white px-4 py-2 rounded text-sm">保存简介</button>
+                <button onClick={() => api.setSiteConfig('team_intro', siteConfig.team_intro || '').then(reload)} className="bg-gradient-to-r from-indigo-500 to-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:from-indigo-600 hover:to-purple-700 shadow-sm">保存简介</button>
               </div>
             </div>
           </div>
@@ -447,10 +474,10 @@ const AdminPanel: React.FC = () => {
         {activeTab === 'chart-images' && (
           <div className="space-y-6">
             {/* Excel 数据上传区域 */}
-            <div className="border-2 border-dashed border-red-200 rounded-lg p-6 bg-red-50">
-              <h3 className="font-bold text-lg mb-3 text-red-800 border-l-4 border-red-700 pl-2">📊 生产指标曲线数据上传</h3>
-              <div className="mb-4 p-3 bg-white border border-red-300 rounded">
-                <p className="text-sm font-medium text-red-800 mb-1">
+            <div className="border-2 border-dashed border-indigo-200 rounded-xl p-6 bg-gradient-to-br from-indigo-50 to-purple-50">
+              <h3 className="font-bold text-lg mb-3 text-indigo-800 border-l-4 border-indigo-500 pl-2">📊 生产指标曲线数据上传</h3>
+              <div className="mb-4 p-3 bg-white border border-indigo-200 rounded-lg">
+                <p className="text-sm font-medium text-indigo-800 mb-1">
                   ✅ 此处上传的数据将直接用于前台<strong>"生产指标看板"</strong>页面
                 </p>
                 <p className="text-xs text-gray-600">
@@ -742,7 +769,7 @@ const AdminPanel: React.FC = () => {
         {/* 月度报表管理 */}
         {activeTab === 'monthly-reports' && (
           <div className="space-y-4">
-            <h3 className="font-bold border-l-4 border-red-700 pl-2">占产井月度报表下载管理</h3>
+            <h3 className="font-bold border-l-4 border-cyan-500 pl-2">占产井月度报表下载管理</h3>
             <p className="text-sm text-gray-500">为每个月份上传Excel报表，用户可在"日常跟踪-占产井管理"页面下载</p>
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
               {Array.from({length: 12}).map((_, i) => {
@@ -805,7 +832,7 @@ const AdminPanel: React.FC = () => {
               </div>
               <div className="md:col-span-4 flex justify-end gap-2">
                 {editMemberId && <button type="button" onClick={() => { setEditMemberId(null); setMemberForm({ name: '', gender: '男', age: '', contact: '', role: '', avatar: '', status: '在岗' }); }} className="px-4 py-2 border rounded">取消</button>}
-                <button className="bg-red-700 text-white px-4 py-2 rounded hover:bg-red-800" disabled={uploading}>{uploading ? '上传中...' : (editMemberId ? '保存' : '添加')}</button>
+                <button className="bg-gradient-to-r from-indigo-500 to-purple-600 text-white px-4 py-2 rounded-lg hover:from-indigo-600 hover:to-purple-700 shadow-sm" disabled={uploading}>{uploading ? '上传中...' : (editMemberId ? '保存' : '添加')}</button>
               </div>
             </form>
             <div className="space-y-2 max-h-96 overflow-y-auto">
@@ -835,7 +862,7 @@ const AdminPanel: React.FC = () => {
           <div className="space-y-6">
             {/* 交接班时间配置 */}
             <div className="border rounded p-4">
-              <h3 className="font-bold mb-3 border-l-4 border-red-700 pl-2">交接班时间设置</h3>
+              <h3 className="font-bold mb-3 border-l-4 border-rose-500 pl-2">交接班时间设置</h3>
               <div className="flex items-center gap-4">
                 <input 
                   type="time" 
@@ -845,7 +872,7 @@ const AdminPanel: React.FC = () => {
                 />
                 <button 
                   onClick={() => api.setSiteConfig('duty_shift_time', siteConfig.duty_shift_time || '16:30').then(reload)} 
-                  className="bg-red-700 text-white px-4 py-2 rounded text-sm"
+                  className="bg-gradient-to-r from-rose-500 to-pink-600 text-white px-4 py-2 rounded-lg text-sm hover:from-rose-600 hover:to-pink-700 shadow-sm"
                 >
                   保存
                 </button>
@@ -854,7 +881,7 @@ const AdminPanel: React.FC = () => {
 
             {/* 值班名单管理 */}
             <div className="border rounded p-4">
-              <h3 className="font-bold mb-3 border-l-4 border-red-700 pl-2">值班名单管理</h3>
+              <h3 className="font-bold mb-3 border-l-4 border-rose-500 pl-2">值班名单管理</h3>
               <form className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4" onSubmit={async e => {
                 e.preventDefault();
                 try {
@@ -874,7 +901,7 @@ const AdminPanel: React.FC = () => {
                 <input className="border p-2 rounded" placeholder="排序" type="number" value={dutyForm.sort_order} onChange={e => setDutyForm({...dutyForm, sort_order: e.target.value})} />
                 <div className="md:col-span-4 flex justify-end gap-2">
                   {editDutyId && <button type="button" onClick={() => { setEditDutyId(null); setDutyForm({ name: '', position: '', phone: '', sort_order: '' }); }} className="px-4 py-2 border rounded">取消</button>}
-                  <button className="bg-red-700 text-white px-4 py-2 rounded hover:bg-red-800">{editDutyId ? '保存' : '添加'}</button>
+                  <button className="bg-gradient-to-r from-rose-500 to-pink-600 text-white px-4 py-2 rounded-lg hover:from-rose-600 hover:to-pink-700 shadow-sm">{editDutyId ? '保存' : '添加'}</button>
                 </div>
               </form>
               <div className="space-y-2 max-h-64 overflow-y-auto">
@@ -938,7 +965,7 @@ const AdminPanel: React.FC = () => {
         {/* 措施井数据管理 */}
         {activeTab === 'measure-data' && (
           <div className="border rounded p-4">
-            <h3 className="font-bold mb-3 border-l-4 border-red-700 pl-2">📊 措施井跟踪数据上传</h3>
+            <h3 className="font-bold mb-3 border-l-4 border-emerald-500 pl-2">📊 措施井跟踪数据上传</h3>
             <p className="text-sm text-gray-600 mb-4">上传Excel文件以更新措施井跟踪数据。数据将替换现有数据，用于生成分析报告。</p>
             <div className="flex items-center gap-4">
               <label className="cursor-pointer">
@@ -963,7 +990,7 @@ const AdminPanel: React.FC = () => {
                   }}
                   disabled={uploading}
                 />
-                <span className="inline-block bg-red-700 text-white px-4 py-2 rounded hover:bg-red-800 cursor-pointer text-sm font-medium">
+                <span className="inline-block bg-gradient-to-r from-emerald-500 to-teal-600 text-white px-4 py-2 rounded-lg hover:from-emerald-600 hover:to-teal-700 cursor-pointer text-sm font-medium shadow-sm">
                   {uploading ? '上传中...' : '选择Excel文件'}
                 </span>
               </label>
@@ -984,7 +1011,7 @@ const AdminPanel: React.FC = () => {
         {/* 注汽井数据管理 */}
         {activeTab === 'steam-injection-data' && (
           <div className="border rounded p-4">
-            <h3 className="font-bold mb-3 border-l-4 border-red-700 pl-2">🔥 注汽井跟踪数据上传</h3>
+            <h3 className="font-bold mb-3 border-l-4 border-emerald-500 pl-2">🔥 注汽井跟踪数据上传</h3>
             <p className="text-sm text-gray-600 mb-4">上传Excel文件以更新注汽井跟踪数据。数据将用于生成注汽井分析图表。</p>
             <div className="flex items-center gap-4">
               <label className="cursor-pointer">
@@ -1009,7 +1036,7 @@ const AdminPanel: React.FC = () => {
                   }}
                   disabled={uploading}
                 />
-                <span className="inline-block bg-red-700 text-white px-4 py-2 rounded hover:bg-red-800 cursor-pointer text-sm font-medium">
+                <span className="inline-block bg-gradient-to-r from-emerald-500 to-teal-600 text-white px-4 py-2 rounded-lg hover:from-emerald-600 hover:to-teal-700 cursor-pointer text-sm font-medium shadow-sm">
                   {uploading ? '上传中...' : '选择Excel文件'}
                 </span>
               </label>
@@ -1030,7 +1057,7 @@ const AdminPanel: React.FC = () => {
         {/* 对比分析数据管理 */}
         {activeTab === 'comparison-data' && (
           <div className="border rounded p-4">
-            <h3 className="font-bold mb-3 border-l-4 border-red-700 pl-2">📊 对比分析数据上传</h3>
+            <h3 className="font-bold mb-3 border-l-4 border-emerald-500 pl-2">📊 对比分析数据上传</h3>
             <p className="text-sm text-gray-600 mb-4">上传Excel文件以更新对比分析数据。数据将用于"日常跟踪-对比分析"功能。</p>
             <div className="flex items-center gap-4">
               <label className="cursor-pointer">
@@ -1055,7 +1082,7 @@ const AdminPanel: React.FC = () => {
                   }}
                   disabled={uploading}
                 />
-                <span className="inline-block bg-red-700 text-white px-4 py-2 rounded hover:bg-red-800 cursor-pointer text-sm font-medium">
+                <span className="inline-block bg-gradient-to-r from-emerald-500 to-teal-600 text-white px-4 py-2 rounded-lg hover:from-emerald-600 hover:to-teal-700 cursor-pointer text-sm font-medium shadow-sm">
                   {uploading ? '上传中...' : '选择Excel文件'}
                 </span>
               </label>
@@ -1206,20 +1233,54 @@ const AdminPanel: React.FC = () => {
           <>
             <form className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4" onSubmit={submitSituation}>
               <input className="border p-2 rounded" placeholder="名称" value={formS.name} onChange={e => setFormS({...formS, name: e.target.value})} required />
-              <input className="border p-2 rounded" placeholder="类别" value={formS.category} onChange={e => setFormS({...formS, category: e.target.value})} required />
+              <select className="border p-2 rounded bg-white" value={formS.category} onChange={e => setFormS({...formS, category: e.target.value})} required>
+                <option value="">请选择类别</option>
+                <option value="安全预警">安全预警</option>
+                <option value="会议通知">会议通知</option>
+                <option value="生产动态">生产动态</option>
+                <option value="对比分析">对比分析</option>
+                <option value="降低稀油">降低稀油</option>
+                <option value="含水化验">含水化验</option>
+                <option value="措施运行">措施运行</option>
+                <option value="设备维护">设备维护</option>
+                <option value="人员调配">人员调配</option>
+                <option value="其他">其他</option>
+              </select>
               <input className="border p-2 rounded" type="date" value={formS.date} onChange={e => setFormS({...formS, date: e.target.value})} required />
               <input className="border p-2 rounded" placeholder="发布部门" value={formS.publisher} onChange={e => setFormS({...formS, publisher: e.target.value})} />
-              <input className="border p-2 rounded" placeholder="状态" value={formS.status} onChange={e => setFormS({...formS, status: e.target.value})} />
+              <select className="border p-2 rounded bg-white" value={formS.status} onChange={e => setFormS({...formS, status: e.target.value})}>
+                <option value="">请选择状态</option>
+                <option value="进行时">进行时</option>
+                <option value="完成">完成</option>
+                <option value="未完成">未完成</option>
+                <option value="暂停">暂停</option>
+                <option value="延期">延期</option>
+              </select>
               <input className="border p-2 rounded" placeholder="详情" value={formS.details} onChange={e => setFormS({...formS, details: e.target.value})} />
               <div className="md:col-span-3 flex justify-end gap-2">
                 {editSId && <button type="button" onClick={() => { setEditSId(null); setFormS({ name: '', category: '', date: '', publisher: '', status: '', details: '' }); }} className="px-4 py-2 border rounded">取消</button>}
-                <button className="bg-red-700 text-white px-4 py-2 rounded hover:bg-red-800">{editSId ? '保存' : '添加'}</button>
+                <button className="bg-gradient-to-r from-amber-500 to-orange-600 text-white px-4 py-2 rounded-lg hover:from-amber-600 hover:to-orange-700 shadow-sm">{editSId ? '保存' : '添加'}</button>
               </div>
             </form>
             <div className="space-y-2 max-h-96 overflow-y-auto">
               {filtered(situations, ['name', 'publisher', 'status']).slice(0, pageSize).map(s => (
                 <div key={s.id} className="flex items-center justify-between border p-2 rounded text-sm">
-                  <span>{s.name} / {s.status} / {s.date}</span>
+                  <div className="flex items-center gap-2">
+                    <span className={`text-xs px-2 py-0.5 rounded font-medium ${
+                      s.category === '安全预警' ? 'bg-red-100 text-red-700' :
+                      s.category === '会议通知' ? 'bg-yellow-100 text-yellow-700' :
+                      s.category === '生产动态' ? 'bg-blue-100 text-blue-700' :
+                      'bg-gray-100 text-gray-700'
+                    }`}>{s.category}</span>
+                    <span>{s.name}</span>
+                    <span className={`text-xs px-1.5 py-0.5 rounded ${
+                      s.status === '完成' ? 'bg-green-100 text-green-700' :
+                      s.status === '进行时' ? 'bg-blue-100 text-blue-700' :
+                      s.status === '未完成' || s.status === '延期' ? 'bg-red-100 text-red-700' :
+                      'bg-gray-100 text-gray-600'
+                    }`}>{s.status}</span>
+                    <span className="text-gray-400 text-xs">{s.date}</span>
+                  </div>
                   <div className="flex gap-2">
                     <button onClick={() => { setEditSId(s.id); setFormS(s); }} className="text-blue-600 text-xs flex items-center gap-1"><Edit size={14}/>编辑</button>
                     <button onClick={() => api.deleteSituation(s.id).then(reload)} className="text-red-600 text-xs flex items-center gap-1"><Trash2 size={14}/>删除</button>
@@ -1260,7 +1321,7 @@ const AdminPanel: React.FC = () => {
               </div>
               <div className="md:col-span-4 flex justify-end gap-2">
                 {editWId && <button type="button" onClick={() => { setEditWId(null); setFormW({ well_no: '', block: '', date: '', reason: '', liquid: '', oil: '', advice: '', predicted_gain: '', normal_dynagraph_url: '', current_dynagraph_url: '' }); }} className="px-4 py-2 border rounded">取消</button>}
-                <button className="bg-red-700 text-white px-4 py-2 rounded hover:bg-red-800" disabled={uploading}>{uploading ? '上传中...' : (editWId ? '保存' : '添加')}</button>
+                <button className="bg-gradient-to-r from-amber-500 to-orange-600 text-white px-4 py-2 rounded-lg hover:from-amber-600 hover:to-orange-700 shadow-sm" disabled={uploading}>{uploading ? '上传中...' : (editWId ? '保存' : '添加')}</button>
               </div>
             </form>
             <div className="space-y-2 max-h-96 overflow-y-auto">
@@ -1290,7 +1351,7 @@ const AdminPanel: React.FC = () => {
               <input className="border p-2 rounded" type="file" onChange={e => setReportFile(e.target.files?.[0] || null)} />
               <div className="md:col-span-3 flex justify-end gap-2">
                 {editReportId && <button type="button" onClick={() => { setEditReportId(null); setReportTitle(''); setReportMonth(''); }} className="px-4 py-2 border rounded">取消</button>}
-                <button className="bg-red-700 text-white px-4 py-2 rounded hover:bg-red-800" disabled={uploading}>{uploading ? '上传中...' : (editReportId ? '保存' : '上传')}</button>
+                <button className="bg-gradient-to-r from-cyan-500 to-blue-600 text-white px-4 py-2 rounded-lg hover:from-cyan-600 hover:to-blue-700 shadow-sm" disabled={uploading}>{uploading ? '上传中...' : (editReportId ? '保存' : '上传')}</button>
               </div>
             </form>
             <div className="space-y-2 max-h-96 overflow-y-auto">
@@ -1345,7 +1406,7 @@ const AdminPanel: React.FC = () => {
               <input className="border p-2 rounded" placeholder="班组" value={userForm.group_name} onChange={e => setUserForm({...userForm, group_name: e.target.value})} />
               <div className="md:col-span-5 flex justify-end gap-2">
                 {editUserId && <button type="button" onClick={() => { setEditUserId(null); setUserForm({ username: '', password: '', role: 'user', phone: '', group_name: '' }); }} className="px-4 py-2 border rounded">取消</button>}
-                <button className="bg-red-700 text-white px-4 py-2 rounded hover:bg-red-800">{editUserId ? '保存' : '添加用户'}</button>
+                <button className="bg-gradient-to-r from-rose-500 to-pink-600 text-white px-4 py-2 rounded-lg hover:from-rose-600 hover:to-pink-700 shadow-sm">{editUserId ? '保存' : '添加用户'}</button>
               </div>
             </form>
             <div className="space-y-2 max-h-96 overflow-y-auto">

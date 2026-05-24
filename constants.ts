@@ -4,9 +4,11 @@ export const NAV_ITEMS = [
   { label: '首页', path: '/home', id: 'home' },
   { label: '班组介绍', path: '/team', id: 'team' },
   { label: '生产指标', path: '/production', id: 'production' },
+  { label: '动态分析', path: '/production-analysis', id: 'production-analysis' },
   { label: '日常跟踪', path: '/daily', id: 'daily' },
   { label: '重点情况', path: '/situations', id: 'situations' },
   { label: '技术论坛', path: '/forum', id: 'forum' },
+  { label: '稠油视界', path: '/heavy-oil-vision', id: 'heavy-oil-vision' },
 ];
 
 export const MOCK_MEMBERS: TeamMember[] = [

@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS forum_replies (
   post_id INT NOT NULL,
   author_id INT NOT NULL,
   content TEXT NOT NULL,
+  images JSON,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (post_id) REFERENCES forum_posts(id),
   FOREIGN KEY (author_id) REFERENCES users(id)

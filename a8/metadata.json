@@ -1,0 +1,9 @@
+
+{
+  "name": "Microbial EOR Visualizer",
+  "description": "An interactive simulation demonstrating the principles of Microbial Enhanced Oil Recovery (MEOR) including viscosity reduction and flow enhancement.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}

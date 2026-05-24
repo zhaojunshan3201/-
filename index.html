@@ -11,34 +11,42 @@
         font-family: 'Noto Sans SC', sans-serif;
         background-color: #f8fafc;
       }
-      /* Custom scrollbar for better aesthetics */
-      ::-webkit-scrollbar {
-        width: 8px;
-        height: 8px;
-      }
-      ::-webkit-scrollbar-track {
-        background: #f1f1f1; 
-      }
-      ::-webkit-scrollbar-thumb {
-        background: #888; 
-        border-radius: 4px;
-      }
-      ::-webkit-scrollbar-thumb:hover {
-        background: #555; 
-      }
+      ::-webkit-scrollbar { width: 8px; height: 8px; }
+      ::-webkit-scrollbar-track { background: #f1f1f1; }
+      ::-webkit-scrollbar-thumb { background: #888; border-radius: 4px; }
+      ::-webkit-scrollbar-thumb:hover { background: #555; }
+
+      /* GS Page Styles */
+      .chart-card { border-radius: 0.5rem; border: 1px solid rgba(226,232,240,0.8); background: #fff; padding: 1rem; box-shadow: 0 1px 2px rgba(15,23,42,0.05), 0 8px 22px rgba(15,23,42,0.035); min-height: 300px; }
+      .page-stack { margin: 0 auto; width: 100%; max-width: 1480px; display: flex; flex-direction: column; gap: 1.5rem; }
+      .app-card { border-radius: 0.5rem; border: 1px solid rgba(226,232,240,0.8); background: #fff; box-shadow: 0 1px 2px rgba(15,23,42,0.05), 0 8px 22px rgba(15,23,42,0.035); }
+      .field-control { height: 2.5rem; border-radius: 0.25rem; border: 1px solid #cbd5e1; background: #fff; padding: 0 0.75rem; font-size: 0.875rem; color: #1e293b; outline: none; }
+      .field-control:focus { border-color: #10b981; box-shadow: 0 0 0 2px rgba(16,185,129,0.1); }
+      .action-button { display: inline-flex; height: 2.5rem; cursor: pointer; align-items: center; justify-content: center; gap: 0.5rem; border-radius: 0.25rem; padding: 0 1.25rem; font-size: 0.875rem; font-weight: 700; border: none; transition: background-color 0.15s; }
+      .action-button:disabled { pointer-events: none; opacity: 0.6; }
+      .action-primary { background: #059669; color: #fff; }
+      .action-primary:hover { background: #047857; }
+      .action-danger { background: #dc2626; color: #fff; }
+      .action-danger:hover { background: #b91c1c; }
+      .action-blue { background: #2563eb; color: #fff; }
+      .action-blue:hover { background: #1d4ed8; }
+      .action-secondary { border: 1px solid #e2e8f0; background: #fff; color: #334155; }
+      .action-secondary:hover { background: #f8fafc; }
+      .status-pill { border-radius: 9999px; padding: 0.25rem 0.625rem; font-size: 0.75rem; font-weight: 700; display: inline-block; }
+      .metric-card { border-radius: 0.5rem; border: 1px solid #e2e8f0; background: rgba(248,250,252,0.7); padding: 1rem; }
+      .animate-in { animation: fadeIn 0.3s ease-out; }
+      .fade-in { animation: fadeIn 0.5s ease-out; }
+      @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+      .analysis-section { border-radius: 0.5rem; border: 1px solid rgba(226,232,240,0.8); border-top: 4px solid #D32F2F; background: #fff; padding: 1.25rem; box-shadow: 0 1px 2px rgba(15,23,42,0.05), 0 8px 22px rgba(15,23,42,0.035); }
+      .section-title { display: flex; align-items: center; gap: 0.5rem; border-left: 4px solid #D32F2F; padding-left: 0.75rem; font-size: 1rem; font-weight: 700; color: #0f172a; }
+      .filter-panel { border-radius: 0.5rem; border: 1px solid #e2e8f0; background: rgba(248,250,252,0.7); padding: 1rem; }
+      .chart-grid { display: grid; grid-template-columns: 1fr; gap: 1.25rem; }
+      @media (min-width: 1024px) { .chart-grid { grid-template-columns: 1fr 1fr; } }
+      .empty-state { display: flex; height: 220px; align-items: center; justify-content: center; border-radius: 0.5rem; border: 1px solid rgba(226,232,240,0.8); background: #fff; padding: 1.5rem; font-size: 0.875rem; color: #94a3b8; box-shadow: 0 1px 2px rgba(15,23,42,0.05); }
+      .status-banner { border-radius: 0.5rem; border-width: 1px; padding: 0.75rem 1rem; font-size: 0.875rem; }
+      .status-banner-info { border-color: #bfdbfe; background: #eff6ff; color: #1d4ed8; }
+      .status-banner-warn { border-color: #fde68a; background: #fffbeb; color: #b45309; }
     </style>
-  <script type="importmap">
-{
-  "imports": {
-    "react": "https://aistudiocdn.com/react@^19.2.1",
-    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.1/",
-    "react/": "https://aistudiocdn.com/react@^19.2.1/",
-    "react-router-dom": "https://aistudiocdn.com/react-router-dom@^7.10.1",
-    "lucide-react": "https://aistudiocdn.com/lucide-react@^0.556.0",
-    "recharts": "https://aistudiocdn.com/recharts@^3.5.1"
-  }
-}
-</script>
 <link rel="stylesheet" href="/index.css">
 </head>
   <body>

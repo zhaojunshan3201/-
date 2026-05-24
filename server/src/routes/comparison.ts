@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { pool } from '../db';
+
 import multer from 'multer';
 import * as XLSX from 'xlsx';
 import path from 'path';

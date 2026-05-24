@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { 
   Users, BarChart3, Activity, AlertCircle, 
   MessageSquare, Download, ChevronRight,
-  Calendar as CalendarIcon, Clock, Shield, CloudSun, Wind
+  Calendar as CalendarIcon, Clock, Shield, CloudSun, Wind, Eye
 } from 'lucide-react';
 import { api, getFullUrl } from '../api';
 
@@ -236,16 +236,47 @@ const Home: React.FC = () => {
   const [reports, setReports] = useState<{ id: number; title: string; file_url: string }[]>([]);
   const [newsList, setNewsList] = useState<any[]>([]);
   const [currentNewsIndex, setCurrentNewsIndex] = useState(0);
+  const [situations, setSituations] = useState<any[]>([]);
+
+  // 根据category返回对应的颜色样式
+  const getCategoryStyle = (category: string) => {
+    const styles: Record<string, { bg: string; text: string; hover: string }> = {
+      '安全预警': { bg: 'bg-red-100', text: 'text-red-700', hover: 'hover:bg-red-50' },
+      '会议通知': { bg: 'bg-yellow-100', text: 'text-yellow-700', hover: 'hover:bg-yellow-50' },
+      '生产动态': { bg: 'bg-blue-100', text: 'text-blue-700', hover: 'hover:bg-blue-50' },
+      '对比分析': { bg: 'bg-purple-100', text: 'text-purple-700', hover: 'hover:bg-purple-50' },
+      '降低稀油': { bg: 'bg-green-100', text: 'text-green-700', hover: 'hover:bg-green-50' },
+      '含水化验': { bg: 'bg-cyan-100', text: 'text-cyan-700', hover: 'hover:bg-cyan-50' },
+      '措施运行': { bg: 'bg-indigo-100', text: 'text-indigo-700', hover: 'hover:bg-indigo-50' },
+      '设备维护': { bg: 'bg-orange-100', text: 'text-orange-700', hover: 'hover:bg-orange-50' },
+      '人员调配': { bg: 'bg-pink-100', text: 'text-pink-700', hover: 'hover:bg-pink-50' },
+      '其他': { bg: 'bg-gray-100', text: 'text-gray-700', hover: 'hover:bg-gray-50' },
+    };
+    return styles[category] || { bg: 'bg-gray-100', text: 'text-gray-700', hover: 'hover:bg-gray-50' };
+  };
+
+  // 格式化日期显示
+  const formatDate = (dateStr: string) => {
+    if (!dateStr) return '';
+    const date = new Date(dateStr);
+    const today = new Date();
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    
+    if (date.toDateString() === today.toDateString()) {
+      return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+    } else if (date.toDateString() === yesterday.toDateString()) {
+      return '昨天';
+    } else {
+      return date.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' });
+    }
+  };
 
   useEffect(() => {
     api.reports().then((res) => {
       setReports(res.items.map((r: any) => ({ id: r.id, title: r.title, file_url: r.file_url })));
     }).catch(() => {
-      setReports([
-        { id: 1, title: '生产日报表示例.xlsx', file_url: '#' },
-        { id: 2, title: '措施运行表示例.doc', file_url: '#' },
-        { id: 3, title: 'HSE检查表示例.pdf', file_url: '#' },
-      ]);
+      setReports([]);
     });
     
     api.getNews().then(res => {
@@ -253,6 +284,15 @@ const Home: React.FC = () => {
         setNewsList(res.items.slice(0, 5));
       }
     }).catch(() => {});
+
+    // 获取重点督办数据
+    api.situations().then(res => {
+      if (res.items && res.items.length > 0) {
+        setSituations(res.items.slice(0, 5)); // 取前5条
+      }
+    }).catch(() => {
+      setSituations([]);
+    });
   }, []);
 
   // 新闻轮播
@@ -303,6 +343,12 @@ const Home: React.FC = () => {
           icon={<MessageSquare size={24} />} 
           onClick={() => navigate('/forum')}
         />
+        <MenuCard 
+          title="稠油视界" 
+          description="视频学习 / 技术展示"
+          icon={<Eye size={24} />} 
+          onClick={() => navigate('/heavy-oil-vision')}
+        />
         
         {/* Weather Widget Moved Here */}
         <WeatherWidget />
@@ -316,7 +362,7 @@ const Home: React.FC = () => {
            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent flex flex-col justify-end p-6">
               <div className="flex items-center gap-2 mb-3">
                  <span className="bg-red-600 text-white text-xs font-bold px-2 py-0.5 rounded shadow-sm">新闻头条</span>
-                 <span className="text-gray-300 text-xs">{currentNews?.publish_date || '2024-05-23'}</span>
+                 <span className="text-gray-300 text-xs">{currentNews?.publish_date ? currentNews.publish_date.split('T')[0] : '2024-05-23'}</span>
               </div>
               <h2 className="text-2xl font-bold text-white mb-2 leading-tight drop-shadow-md cursor-pointer hover:text-red-300" onClick={() => currentNews?.id && navigate(`/news/${currentNews.id}`)}>{currentNews?.title || '作业三区标准化现场建设推进会顺利召开'}</h2>
               <p className="text-gray-300 text-sm line-clamp-2">{currentNews?.summary || '为全面提升基础管理水平，夯实安全生产根基，三区组织召开了标准化现场建设现场推进会，厂领导莅临指导...'}</p>
@@ -341,27 +387,45 @@ const Home: React.FC = () => {
              <button onClick={() => navigate('/situations')} className="text-xs text-blue-600 hover:text-blue-800 hover:underline">更多 &raquo;</button>
            </div>
            <div className="divide-y divide-gray-100">
-             <div className="p-4 hover:bg-red-50 transition-colors cursor-pointer group">
-                <div className="flex justify-between items-start mb-1">
-                   <span className="bg-red-100 text-red-700 text-xs px-2 py-0.5 rounded font-bold">安全预警</span>
-                   <span className="text-xs text-gray-400">08:30</span>
-                </div>
-                <p className="text-sm text-gray-800 group-hover:text-red-700 font-medium">三区4号井注水压力异常波动，请立即排查管线情况。</p>
-             </div>
-             <div className="p-4 hover:bg-yellow-50 transition-colors cursor-pointer group">
-                <div className="flex justify-between items-start mb-1">
-                   <span className="bg-yellow-100 text-yellow-700 text-xs px-2 py-0.5 rounded font-bold">会议通知</span>
-                   <span className="text-xs text-gray-400">10:00</span>
-                </div>
-                <p className="text-sm text-gray-800 group-hover:text-yellow-700 font-medium">下午 14:00 召开全员HSE安全教育培训视频会，请准时参加。</p>
-             </div>
-             <div className="p-4 hover:bg-blue-50 transition-colors cursor-pointer group">
-                <div className="flex justify-between items-start mb-1">
-                   <span className="bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded font-bold">生产动态</span>
-                   <span className="text-xs text-gray-400">昨天</span>
-                </div>
-                <p className="text-sm text-gray-800 group-hover:text-blue-700 font-medium">5月份措施运行计划已下发，请各组室查收并落实。</p>
-             </div>
+             {situations.length > 0 ? situations.map((item) => {
+               const style = getCategoryStyle(item.category);
+               const getStatusStyle = (status: string) => {
+                 const statusStyles: Record<string, string> = {
+                   '进行时': 'bg-blue-100 text-blue-700',
+                   '完成': 'bg-green-100 text-green-700',
+                   '未完成': 'bg-red-100 text-red-700',
+                   '暂停': 'bg-gray-100 text-gray-600',
+                   '延期': 'bg-orange-100 text-orange-700',
+                 };
+                 return statusStyles[status] || 'bg-gray-100 text-gray-600';
+               };
+               return (
+                 <div key={item.id} className={`p-4 ${style.hover} transition-colors cursor-pointer group`} onClick={() => navigate('/situations')}>
+                    <div className="flex justify-between items-start mb-2">
+                       <div className="flex items-center gap-2">
+                         <span className={`${style.bg} ${style.text} text-xs px-2 py-0.5 rounded font-bold`}>{item.category}</span>
+                         {item.status && (
+                           <span className={`${getStatusStyle(item.status)} text-xs px-2 py-0.5 rounded font-medium`}>{item.status}</span>
+                         )}
+                       </div>
+                       <span className="text-xs text-gray-400">{formatDate(item.date)}</span>
+                    </div>
+                    <div className="flex items-center gap-3 text-sm">
+                      <span className="text-gray-800 font-semibold truncate max-w-[120px]" title={item.name}>{item.name}</span>
+                      {item.details && (
+                        <span className="text-gray-500 truncate flex-1" title={item.details}>{item.details}</span>
+                      )}
+                      {item.publisher && (
+                        <span className="text-gray-500 whitespace-nowrap">【{item.publisher}】</span>
+                      )}
+                    </div>
+                 </div>
+               );
+             }) : (
+               <div className="p-6 text-center text-gray-400 text-sm">
+                 暂无重点督办事项
+               </div>
+             )}
            </div>
         </div>
       </div>

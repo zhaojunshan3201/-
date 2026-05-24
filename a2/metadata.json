@@ -1,0 +1,9 @@
+
+{
+  "name": "稠油注水开发数字化模拟系统 (Heavy Oil Waterflooding Digital Twin)",
+  "description": "专门针对稠油粘性指进现象设计的油藏模拟平台。集成非均匀指进算法、生产动态分析及Gemini AI稠油开发决策辅助。支持注水降粘及指进控制策略研究。",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}

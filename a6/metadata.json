@@ -1,0 +1,7 @@
+{
+  "name": "油田压裂防沙技术原理演示系统",
+  "description": "一个交互式的油田压裂与防沙技术三维模拟及原理解析平台，结合 Gemini AI 专家系统提供深度技术咨询。",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}

@@ -1,0 +1,6 @@
+
+{
+  "name": "FireFlooding-Pro: 油田火驱开发原理演示系统",
+  "description": "一个交互式的油田火驱（In-situ Combustion）原理演示平台，展示从空气注入、点火到原油开采的全过程，包含动态地层模型、各物理化学反应区带解析以及实时生产曲线模拟。",
+  "requestFramePermissions": []
+}

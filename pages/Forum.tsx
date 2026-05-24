@@ -1,18 +1,50 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MessageSquare, Eye, MessageCircle, User, Clock, Flame, Plus, Image as ImageIcon, X, Upload, Filter } from 'lucide-react';
-import { MOCK_FORUM_POSTS, MOCK_HOT_TOPICS } from '../constants';
+import { MOCK_FORUM_POSTS } from '../constants';
 import { ForumPost } from '../types';
 import { api, getFullUrl } from '../api';
 import { useAuth } from '../context/AuthContext';
 
 const CATEGORIES = ['全部', '技术攻关', '经验分享', 'HSE安全', '疑难解答', '党建园地', '通知公告'];
 
+// 安全解析 images 字段的辅助函数
+const safeParseImages = (images: any): string[] => {
+  try {
+    if (!images) return [];
+    if (Array.isArray(images)) {
+      return images.filter((img: any) => typeof img === 'string' && img.trim());
+    }
+    if (typeof images === 'string') {
+      const trimmed = images.trim();
+      if (!trimmed) return [];
+      // 尝试 JSON 解析
+      if (trimmed.startsWith('[')) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          return Array.isArray(parsed) ? parsed.filter((img: any) => typeof img === 'string' && img.trim()) : [];
+        } catch {
+          return [];
+        }
+      }
+      // 单个路径字符串
+      if (trimmed.startsWith('/') || trimmed.startsWith('http')) {
+        return [trimmed];
+      }
+    }
+    return [];
+  } catch {
+    return [];
+  }
+};
+
 const Forum: React.FC = () => {
   const navigate = useNavigate();
-  const [posts, setPosts] = useState<ForumPost[]>(MOCK_FORUM_POSTS);
+  const [posts, setPosts] = useState<ForumPost[]>([]);
   const [activeCategory, setActiveCategory] = useState('全部');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+    const [loadingStatus, setLoadingStatus] = useState('正在加载数据...');
   const { user } = useAuth();
   
   // Form State
@@ -26,27 +58,67 @@ const Forum: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    setLoading(true);
+    setLoadingStatus('正在加载数据...');
+    
     api
       .forumPosts()
       .then((res) => {
-        const mapped = res.items.map((p: any) => ({
-          id: p.id,
-          title: p.title,
-          author: p.author_name || '用户',
-          date: p.created_at?.slice(0, 10) || '',
-          replies: p.replies ?? 0,
-          views: p.views ?? 0,
-          tag: p.category || '技术攻关',
-          summary: p.summary || p.content || '',
-          images: p.images ? JSON.parse(p.images) : [],
-        })) as ForumPost[];
+        const mapped = res.items.map((p: any) => {
+          // 安全解析 images 字段
+          let images: string[] = [];
+          try {
+            if (p.images) {
+              if (Array.isArray(p.images)) {
+                images = p.images.filter((img: any) => typeof img === 'string' && img.trim());
+              } else if (typeof p.images === 'string') {
+                const trimmed = p.images.trim();
+                if (trimmed.startsWith('[')) {
+                  const parsed = JSON.parse(trimmed);
+                  images = Array.isArray(parsed) ? parsed.filter((img: any) => typeof img === 'string' && img.trim()) : [];
+                } else if (trimmed.startsWith('/') || trimmed.startsWith('http')) {
+                  images = [trimmed];
+                }
+              }
+            }
+          } catch {
+            images = [];
+          }
+          return {
+            id: p.id,
+            title: p.title,
+            author: p.author_name || '用户',
+            date: p.created_at?.slice(0, 10) || '',
+            replies: p.replies ?? 0,
+            views: p.views ?? 0,
+            tag: p.category || '技术攻关',
+            summary: p.summary || p.content || '',
+            images,
+          };
+        }) as ForumPost[];
         setPosts(mapped);
       })
-      .catch(() => {
-        // 失败则使用默认假数据
-        setPosts(MOCK_FORUM_POSTS);
-      });
+      .catch((error) => {
+        // 区分不同类型的错误
+        if (error.message && error.message.includes('超时')) {
+          // 网络超时错误
+          setLoadingStatus('网络连接超时，请检查网络设置或稍后重试');
+          alert('网络连接超时，请检查网络设置或稍后重试');
+        } else if (error.message && error.message.includes('Failed to fetch')) {
+          // 网络连接错误
+          setLoadingStatus('无法连接到服务器，请检查网络连接或服务器状态');
+          alert('无法连接到服务器，请检查网络连接或服务器状态');
+        } else {
+          // 其他错误，使用默认假数据
+          setLoadingStatus('加载失败，显示模拟数据');
+          setPosts(MOCK_FORUM_POSTS);
+        }
+      })
+      .finally(() => setLoading(false));
   }, []);
+
+  // 热帖榜单 - 按浏览量排序取前5条
+  const hotTopics = [...posts].sort((a, b) => b.views - a.views).slice(0, 5);
 
   const filteredPosts = posts.filter(post => 
     activeCategory === '全部' || post.tag === activeCategory
@@ -87,22 +159,46 @@ const Forum: React.FC = () => {
         category: newPost.category,
         images: newPost.images,
       })
-      .then(() => api.forumPosts())
-      .then((res) => {
-        const mapped = res.items.map((p: any) => ({
-          id: p.id,
-          title: p.title,
-          author: p.author_name || '用户',
-          date: p.created_at?.slice(0, 10) || '',
-          replies: p.replies ?? 0,
-          views: p.views ?? 0,
-          tag: p.category || '技术攻关',
-          summary: p.summary || p.content || '',
-          images: p.images ? JSON.parse(p.images) : [],
-        })) as ForumPost[];
-        setPosts(mapped);
+      .then(() => {
+        // 发布成功后刷新列表
         setIsModalOpen(false);
         setNewPost({ title: '', category: '技术攻关', content: '', images: [] });
+        return api.forumPosts();
+      })
+      .then((res) => {
+        const mapped = res.items.map((p: any) => {
+          // 安全解析 images 字段
+          let images: string[] = [];
+          try {
+            if (p.images) {
+              if (Array.isArray(p.images)) {
+                images = p.images.filter((img: any) => typeof img === 'string' && img.trim());
+              } else if (typeof p.images === 'string') {
+                const trimmed = p.images.trim();
+                if (trimmed.startsWith('[')) {
+                  const parsed = JSON.parse(trimmed);
+                  images = Array.isArray(parsed) ? parsed.filter((img: any) => typeof img === 'string' && img.trim()) : [];
+                } else if (trimmed.startsWith('/') || trimmed.startsWith('http')) {
+                  images = [trimmed];
+                }
+              }
+            }
+          } catch {
+            images = [];
+          }
+          return {
+            id: p.id,
+            title: p.title,
+            author: p.author_name || '用户',
+            date: p.created_at?.slice(0, 10) || '',
+            replies: p.replies ?? 0,
+            views: p.views ?? 0,
+            tag: p.category || '技术攻关',
+            summary: p.summary || p.content || '',
+            images,
+          };
+        }) as ForumPost[];
+        setPosts(mapped);
         if (activeCategory !== '全部' && activeCategory !== newPost.category) {
           setActiveCategory('全部');
         }
@@ -171,8 +267,8 @@ const Forum: React.FC = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-2">图片附件</label>
                 <div className="flex flex-wrap gap-3">
                   {newPost.images.map((img, index) => (
-                    <div key={index} className="relative w-24 h-24 group">
-                      <img src={img} alt={`Preview ${index}`} className="w-full h-full object-cover rounded border border-gray-200" />
+                    <div key={index} className="relative w-32 h-32 group">
+                      <img src={getFullUrl(img)} alt={`Preview ${index}`} className="w-full h-full object-cover rounded border border-gray-200" />
                       <button
                         type="button"
                         onClick={() => removeImage(index)}
@@ -186,7 +282,7 @@ const Forum: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="w-24 h-24 flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded hover:border-red-500 hover:bg-red-50 transition-colors text-gray-400 hover:text-red-500"
+                    className="w-32 h-32 flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded hover:border-red-500 hover:bg-red-50 transition-colors text-gray-400 hover:text-red-500"
                   >
                     <Upload size={24} />
                     <span className="text-xs mt-1">上传图片</span>
@@ -252,7 +348,12 @@ const Forum: React.FC = () => {
           </div>
           
           <div className="divide-y divide-gray-100">
-            {filteredPosts.length > 0 ? (
+            {loading ? (
+              <div className="p-8 text-center">
+                <div className="inline-block w-8 h-8 border-4 border-red-700 border-t-transparent rounded-full animate-spin mb-3"></div>
+                <p className="text-gray-600">{loadingStatus}</p>
+              </div>
+            ) : filteredPosts.length > 0 ? (
               filteredPosts.map((post) => (
                 <div key={post.id} className="p-5 hover:bg-gray-50 transition-colors group">
                   <div className="flex justify-between items-start mb-2">
@@ -373,8 +474,12 @@ const Forum: React.FC = () => {
             <span className="text-xs text-red-600 font-medium">Top 5</span>
           </div>
           <ul className="py-2">
-            {MOCK_HOT_TOPICS.map((topic, index) => (
-              <li key={topic.id} className="px-4 py-3 hover:bg-gray-50 cursor-pointer border-b border-gray-50 last:border-none group">
+            {hotTopics.length > 0 ? hotTopics.map((topic, index) => (
+              <li 
+                key={topic.id} 
+                onClick={() => navigate(`/forum/${topic.id}`)}
+                className="px-4 py-3 hover:bg-gray-50 cursor-pointer border-b border-gray-50 last:border-none group"
+              >
                 <div className="flex gap-3">
                   <span className={`flex-shrink-0 w-5 h-5 flex items-center justify-center text-xs font-bold rounded 
                     ${index < 3 ? 'bg-red-600 text-white' : 'bg-gray-200 text-gray-600'}`}>
@@ -388,7 +493,11 @@ const Forum: React.FC = () => {
                   </div>
                 </div>
               </li>
-            ))}
+            )) : (
+              <li className="px-4 py-6 text-center text-gray-400 text-sm">
+                暂无热门帖子
+              </li>
+            )}
           </ul>
         </div>
       </div>

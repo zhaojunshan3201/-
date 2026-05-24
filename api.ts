@@ -2,463 +2,326 @@ import { AuthUser, LoginResponse } from './types';
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:3001/api';
 const SERVER_BASE = import.meta.env.VITE_SERVER_BASE || 'http://localhost:3001';
+const REQUEST_TIMEOUT = 15000; // 15秒超时
 
-// 辅助函数：将相对路径转换为完整URL
-export function getFullUrl(path: string | undefined | null): string {
+export function getFullUrl(path) {
   if (!path) return '';
   if (path.startsWith('http://') || path.startsWith('https://')) return path;
-  if (path.startsWith('/uploads/')) return `${SERVER_BASE}${path}`;
+  if (path.startsWith('/uploads/')) return SERVER_BASE + path;
   return path;
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+function parseErrorMessage(text, fallback) {
+  if (!text) return fallback;
+  try {
+    const json = JSON.parse(text);
+    return json.message || fallback;
+  } catch {
+    return text || fallback;
+  }
+}
+
+// 带超时的fetch
+async function fetchWithTimeout(url, options, timeout = REQUEST_TIMEOUT) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeout);
+  
+  try {
+    const res = await fetch(url, { ...options, signal: controller.signal });
+    clearTimeout(timeoutId);
+    return res;
+  } catch (err) {
+    clearTimeout(timeoutId);
+    if (err.name === 'AbortError') {
+      throw new Error('请求超时，请检查网络连接');
+    }
+    throw err;
+  }
+}
+
+async function request(path, options = {}) {
   const token = localStorage.getItem('token');
-  const headers: HeadersInit = {
+  const headers = {
     'Content-Type': 'application/json',
     ...(options.headers || {}),
   };
-  if (token) headers.Authorization = `Bearer ${token}`;
+  if (token) headers.Authorization = 'Bearer ' + token;
 
-  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  const res = await fetchWithTimeout(API_BASE + path, { ...options, headers });
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(text || res.statusText);
+    throw new Error(parseErrorMessage(text, res.statusText));
   }
-  return res.json() as Promise<T>;
+  return res.json();
 }
 
 export const api = {
-  login(body: { username: string; password: string }) {
-    return request<LoginResponse>('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify(body),
-    });
-  },
-  signup(body: { username: string; password: string; phone?: string; group_name?: string }) {
-    return request<{ message: string }>('/auth/signup', {
-      method: 'POST',
-      body: JSON.stringify(body),
-    });
-  },
-  profile() {
-    return request<{ user: AuthUser }>('/auth/profile');
-  },
-  // 论坛管理 API
-  forumPostDetail(id: number) {
-    return request<{ post: any; replies: any[] }>(`/forum/posts/${id}`);
-  },
-  pinPost(id: number, is_pinned: boolean) {
-    return request<{ message: string }>(`/forum/posts/${id}/pin`, {
-      method: 'PATCH',
-      body: JSON.stringify({ is_pinned }),
-    });
-  },
-  archivePost(id: number, archived: boolean) {
-    return request<{ message: string }>(`/forum/posts/${id}/archive`, {
-      method: 'PATCH',
-      body: JSON.stringify({ archived }),
-    });
-  },
-  deletePost(id: number) {
-    return request<{ message: string }>(`/forum/posts/${id}`, { method: 'DELETE' });
-  },
-  deleteReply(id: number) {
-    return request<{ message: string }>(`/forum/replies/${id}`, { method: 'DELETE' });
-  },
-  // 用户管理 API
-  getUsers(page = 1, limit = 20) {
-    return request<{ items: any[]; pagination: any }>(`/auth/users?page=${page}&limit=${limit}`);
-  },
-  updateUser(id: number, body: { role?: string; phone?: string; group_name?: string }) {
-    return request<{ message: string }>(`/auth/users/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(body),
-    });
-  },
-  deleteUser(id: number) {
-    return request<{ message: string }>(`/auth/users/${id}`, { method: 'DELETE' });
-  },
-  createUser(body: { username: string; password: string; role?: string; phone?: string; group_name?: string }) {
-    return request<{ message: string }>('/auth/register', {
-      method: 'POST',
-      body: JSON.stringify(body),
-    });
-  },
-  forumPosts() {
-    return request<{ items: any[] }>('/forum/posts');
-  },
-  createPost(body: { title: string; content: string; category: string; images?: string[] }) {
-    return request<{ message: string }>('/forum/posts', {
-      method: 'POST',
-      body: JSON.stringify(body),
-    });
-  },
-  replyPost(id: number, body: { content: string }) {
-    return request<{ message: string }>(`/forum/posts/${id}/replies`, {
-      method: 'POST',
-      body: JSON.stringify(body),
-    });
-  },
-  situations() {
-    return request<{ items: any[] }>('/situations');
-  },
-  problemWells() {
-    return request<{ items: any[] }>('/problem-wells');
-  },
-  productionIndicators() {
-    return request<{ items: any[] }>('/production/indicators');
-  },
-  createProductionIndicator(body: { metric_date: string; name: string; value: number; extra?: any }) {
-    return request<{ message: string }>('/production/indicators', {
-      method: 'POST',
-      body: JSON.stringify(body),
-    });
-  },
-  reports() {
-    return request<{ items: any[] }>('/reports');
-  },
-  createReport(body: { title: string; month: string; file_url: string }) {
-    return request<{ message: string }>('/reports', {
-      method: 'POST',
-      body: JSON.stringify(body),
-    });
-  },
-  createSituation(body: { name: string; category: string; date: string; publisher: string; status: string; details: string }) {
-    return request<{ message: string }>('/situations', {
-      method: 'POST',
-      body: JSON.stringify(body),
-    });
-  },
-  deleteSituation(id: number) {
-    return request<{ message: string }>(`/situations/${id}`, { method: 'DELETE' });
-  },
-  updateSituation(id: number, body: any) {
-    return request<{ message: string }>(`/situations/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(body),
-    });
-  },
-  createProblemWell(body: {
-    well_no: string;
-    block: string;
-    date: string;
-    reason: string;
-    liquid: number;
-    oil: number;
-    advice: string;
-    predicted_gain: number;
-    normal_dynagraph_url?: string;
-    current_dynagraph_url?: string;
-  }) {
-    return request<{ message: string }>('/problem-wells', {
-      method: 'POST',
-      body: JSON.stringify(body),
-    });
-  },
-  deleteProblemWell(id: number) {
-    return request<{ message: string }>(`/problem-wells/${id}`, { method: 'DELETE' });
-  },
-  updateProblemWell(id: number, body: any) {
-    return request<{ message: string }>(`/problem-wells/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(body),
-    });
-  },
-  deleteProductionIndicator(id: number) {
-    return request<{ message: string }>(`/production/indicators/${id}`, { method: 'DELETE' });
-  },
-  updateProductionIndicator(id: number, body: { metric_date: string; name: string; value: number; extra?: any }) {
-    return request<{ message: string }>(`/production/indicators/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(body),
-    });
-  },
-  deleteReport(id: number) {
-    return request<{ message: string }>(`/reports/${id}`, { method: 'DELETE' });
-  },
-  updateReport(id: number, body: { title: string; month: string; file_url: string }) {
-    return request<{ message: string }>(`/reports/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(body),
-    });
-  },
-  async upload(file: File) {
+  login(body) { return request('/auth/login', { method: 'POST', body: JSON.stringify(body) }); },
+  signup(body) { return request('/auth/signup', { method: 'POST', body: JSON.stringify(body) }); },
+  profile() { return request('/auth/profile'); },
+  changePassword(body) { return request('/auth/change-password', { method: 'POST', body: JSON.stringify(body) }); },
+  forumPostDetail(id) { return request('/forum/posts/' + id); },
+  pinPost(id, is_pinned) { return request('/forum/posts/' + id + '/pin', { method: 'PATCH', body: JSON.stringify({ is_pinned }) }); },
+  archivePost(id, archived) { return request('/forum/posts/' + id + '/archive', { method: 'PATCH', body: JSON.stringify({ archived }) }); },
+  deletePost(id) { return request('/forum/posts/' + id, { method: 'DELETE' }); },
+  deleteReply(id) { return request('/forum/replies/' + id, { method: 'DELETE' }); },
+  getUsers(page = 1, limit = 20) { return request('/auth/users?page=' + page + '&limit=' + limit); },
+  updateUser(id, body) { return request('/auth/users/' + id, { method: 'PATCH', body: JSON.stringify(body) }); },
+  deleteUser(id) { return request('/auth/users/' + id, { method: 'DELETE' }); },
+  createUser(body) { return request('/auth/register', { method: 'POST', body: JSON.stringify(body) }); },
+  forumPosts() { return request('/forum/posts'); },
+  createPost(body) { return request('/forum/posts', { method: 'POST', body: JSON.stringify(body) }); },
+  replyPost(id, body) { return request('/forum/posts/' + id + '/replies', { method: 'POST', body: JSON.stringify(body) }); },
+  situations() { return request('/situations'); },
+  problemWells() { return request('/problem-wells'); },
+  productionIndicators() { return request('/production/indicators'); },
+  createProductionIndicator(body) { return request('/production/indicators', { method: 'POST', body: JSON.stringify(body) }); },
+  reports() { return request('/reports'); },
+  createReport(body) { return request('/reports', { method: 'POST', body: JSON.stringify(body) }); },
+  createSituation(body) { return request('/situations', { method: 'POST', body: JSON.stringify(body) }); },
+  deleteSituation(id) { return request('/situations/' + id, { method: 'DELETE' }); },
+  updateSituation(id, body) { return request('/situations/' + id, { method: 'PATCH', body: JSON.stringify(body) }); },
+  createProblemWell(body) { return request('/problem-wells', { method: 'POST', body: JSON.stringify(body) }); },
+  deleteProblemWell(id) { return request('/problem-wells/' + id, { method: 'DELETE' }); },
+  updateProblemWell(id, body) { return request('/problem-wells/' + id, { method: 'PATCH', body: JSON.stringify(body) }); },
+  deleteProductionIndicator(id) { return request('/production/indicators/' + id, { method: 'DELETE' }); },
+  updateProductionIndicator(id, body) { return request('/production/indicators/' + id, { method: 'PATCH', body: JSON.stringify(body) }); },
+  deleteReport(id) { return request('/reports/' + id, { method: 'DELETE' }); },
+  updateReport(id, body) { return request('/reports/' + id, { method: 'PATCH', body: JSON.stringify(body) }); },
+  async upload(file) {
     const token = localStorage.getItem('token');
     const form = new FormData();
     form.append('file', file);
-    const res = await fetch(`${API_BASE}/upload`, {
+    const res = await fetch(API_BASE + '/upload', {
       method: 'POST',
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      headers: token ? { Authorization: 'Bearer ' + token } : undefined,
       body: form,
     });
     if (!res.ok) {
       const text = await res.text();
-      throw new Error(text || res.statusText);
+      throw new Error(parseErrorMessage(text, res.statusText));
     }
-    return (await res.json()) as { url: string };
+    return await res.json();
   },
-  // ========== 内容管理 API ==========
-  getSiteConfig() {
-    return request<{ config: Record<string, any> }>('/content/config');
-  },
-  setSiteConfig(key: string, value: string, type = 'text') {
-    return request<{ message: string }>('/content/config', {
-      method: 'POST',
-      body: JSON.stringify({ key, value, type }),
-    });
-  },
-  // 班组成员
-  getMembers() {
-    return request<{ items: any[] }>('/content/members');
-  },
-  createMember(body: any) {
-    return request<{ message: string }>('/content/members', {
-      method: 'POST',
-      body: JSON.stringify(body),
-    });
-  },
-  updateMember(id: number, body: any) {
-    return request<{ message: string }>(`/content/members/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(body),
-    });
-  },
-  deleteMember(id: number) {
-    return request<{ message: string }>(`/content/members/${id}`, { method: 'DELETE' });
-  },
-  // 新闻头条
-  getNews() {
-    return request<{ items: any[] }>('/content/news');
-  },
-  getAllNews() {
-    return request<{ items: any[] }>('/content/news/all');
-  },
-  createNews(body: any) {
-    return request<{ message: string }>('/content/news', {
-      method: 'POST',
-      body: JSON.stringify(body),
-    });
-  },
-  updateNews(id: number, body: any) {
-    return request<{ message: string }>(`/content/news/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(body),
-    });
-  },
-  deleteNews(id: number) {
-    return request<{ message: string }>(`/content/news/${id}`, { method: 'DELETE' });
-  },
-  // 生产指标图表
-  getIndicatorCharts() {
-    return request<{ items: any[] }>('/content/indicator-charts');
-  },
-  saveIndicatorChart(body: { chart_key: string; title: string; image_url: string; sort_order?: number }) {
-    return request<{ message: string }>('/content/indicator-charts', {
-      method: 'POST',
-      body: JSON.stringify(body),
-    });
-  },
-  updateIndicatorChart(key: string, body: { title: string; image_url: string; sort_order?: number }) {
-    return request<{ message: string }>(`/content/indicator-charts/${key}`, {
-      method: 'PATCH',
-      body: JSON.stringify(body),
-    });
-  },
-  // 班组风采轮播图
-  getTeamPhotos() {
-    return request<{ items: any[] }>('/content/team-photos');
-  },
-  getAllTeamPhotos() {
-    return request<{ items: any[] }>('/content/team-photos/all');
-  },
-  addTeamPhoto(body: { image_url: string; title?: string; sort_order?: number }) {
-    return request<{ message: string }>('/content/team-photos', {
-      method: 'POST',
-      body: JSON.stringify(body),
-    });
-  },
-  deleteTeamPhoto(id: number) {
-    return request<{ message: string }>(`/content/team-photos/${id}`, { method: 'DELETE' });
-  },
-  // 日常跟踪图表
-  getTrackingCharts(category: string) {
-    return request<{ items: any[] }>(`/content/tracking-charts?category=${category}`);
-  },
-  saveTrackingChart(body: { chart_key: string; title: string; image_url: string; category: string; sort_order?: number }) {
-    return request<{ message: string }>('/content/tracking-charts', {
-      method: 'POST',
-      body: JSON.stringify(body),
-    });
-  },
-  // 月度报表下载
+  getSiteConfig() { return request('/content/config'); },
+  setSiteConfig(key: string, value: string, type: string = 'text') { return request('/content/config', { method: 'POST', body: JSON.stringify({ key, value, type }) }); },
+  getMembers() { return request('/content/members'); },
+  createMember(body) { return request('/content/members', { method: 'POST', body: JSON.stringify(body) }); },
+  updateMember(id, body) { return request('/content/members/' + id, { method: 'PATCH', body: JSON.stringify(body) }); },
+  deleteMember(id) { return request('/content/members/' + id, { method: 'DELETE' }); },
+  getNews() { return request('/content/news'); },
+  getAllNews() { return request('/content/news/all'); },
+  createNews(body) { return request('/content/news', { method: 'POST', body: JSON.stringify(body) }); },
+  updateNews(id, body) { return request('/content/news/' + id, { method: 'PATCH', body: JSON.stringify(body) }); },
+  deleteNews(id) { return request('/content/news/' + id, { method: 'DELETE' }); },
+  getIndicatorCharts() { return request('/content/indicator-charts'); },
+  saveIndicatorChart(body) { return request('/content/indicator-charts', { method: 'POST', body: JSON.stringify(body) }); },
+  updateIndicatorChart(key, body) { return request('/content/indicator-charts/' + key, { method: 'PATCH', body: JSON.stringify(body) }); },
+  getTeamPhotos() { return request('/content/team-photos'); },
+  getAllTeamPhotos() { return request('/content/team-photos/all'); },
+  addTeamPhoto(body) { return request('/content/team-photos', { method: 'POST', body: JSON.stringify(body) }); },
+  deleteTeamPhoto(id) { return request('/content/team-photos/' + id, { method: 'DELETE' }); },
+  getTrackingCharts(category) { return request('/content/tracking-charts?category=' + category); },
+  saveTrackingChart(body) { return request('/content/tracking-charts', { method: 'POST', body: JSON.stringify(body) }); },
   getMonthlyReports(category: string, year?: number) {
     const y = year || new Date().getFullYear();
-    return request<{ items: any[] }>(`/content/monthly-reports?category=${category}&year=${y}`);
+    return request('/content/monthly-reports?category=' + category + '&year=' + y);
   },
-  saveMonthlyReport(body: { year: number; month: number; title?: string; file_url: string; category: string }) {
-    return request<{ message: string }>('/content/monthly-reports', {
-      method: 'POST',
-      body: JSON.stringify(body),
-    });
-  },
-  deleteMonthlyReport(id: number) {
-    return request<{ message: string }>(`/content/monthly-reports/${id}`, { method: 'DELETE' });
-  },
-  // ========== 值班管理 API ==========
-  getDutyRoster() {
-    return request<{ items: any[] }>('/duty/roster');
-  },
-  addDutyPerson(body: { name: string; position?: string; phone?: string; sort_order?: number }) {
-    return request<{ message: string }>('/duty/roster', {
-      method: 'POST',
-      body: JSON.stringify(body),
-    });
-  },
-  updateDutyPerson(id: number, body: { name?: string; position?: string; phone?: string; sort_order?: number; is_active?: number }) {
-    return request<{ message: string }>(`/duty/roster/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(body),
-    });
-  },
-  deleteDutyPerson(id: number) {
-    return request<{ message: string }>(`/duty/roster/${id}`, { method: 'DELETE' });
-  },
-  getTodayDuty() {
-    return request<{ name: string; position: string; shiftTime: string; isOverride: boolean }>('/duty/today');
-  },
-  getDutyOverrides() {
-    return request<{ items: any[] }>('/duty/overrides');
-  },
-  setDutyOverride(body: { duty_date: string; name: string; position?: string; reason?: string }) {
-    return request<{ message: string }>('/duty/override', {
-      method: 'POST',
-      body: JSON.stringify(body),
-    });
-  },
-  deleteDutyOverride(date: string) {
-    return request<{ message: string }>(`/duty/override/${date}`, { method: 'DELETE' });
-  },
-  // ========== 生产指标曲线数据 API ==========
-  getIndicatorExcelData() {
-    return request<{ data: any[] }>('/production/excel-data');
-  },
-  async uploadIndicatorExcel(file: File) {
+  saveMonthlyReport(body) { return request('/content/monthly-reports', { method: 'POST', body: JSON.stringify(body) }); },
+  deleteMonthlyReport(id) { return request('/content/monthly-reports/' + id, { method: 'DELETE' }); },
+  getDutyRoster() { return request('/duty/roster'); },
+  addDutyPerson(body) { return request('/duty/roster', { method: 'POST', body: JSON.stringify(body) }); },
+  updateDutyPerson(id, body) { return request('/duty/roster/' + id, { method: 'PATCH', body: JSON.stringify(body) }); },
+  deleteDutyPerson(id) { return request('/duty/roster/' + id, { method: 'DELETE' }); },
+  getTodayDuty() { return request('/duty/today'); },
+  getDutyOverrides() { return request('/duty/overrides'); },
+  setDutyOverride(body) { return request('/duty/override', { method: 'POST', body: JSON.stringify(body) }); },
+  deleteDutyOverride(date) { return request('/duty/override/' + date, { method: 'DELETE' }); },
+  getIndicatorExcelData() { return request('/production/excel-data'); },
+  async uploadIndicatorExcel(file) {
     const token = localStorage.getItem('token');
     const form = new FormData();
     form.append('file', file);
-    const res = await fetch(`${API_BASE}/production/excel-upload`, {
+    const res = await fetch(API_BASE + '/production/excel-upload', {
       method: 'POST',
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      headers: token ? { Authorization: 'Bearer ' + token } : undefined,
       body: form,
     });
     if (!res.ok) {
       const text = await res.text();
-      throw new Error(text || res.statusText);
+      throw new Error(parseErrorMessage(text, res.statusText));
     }
-    return (await res.json()) as { message: string; data: any[] };
+    return await res.json();
   },
-  // ========== 措施井跟踪 API ==========
-  getMeasureData() {
-    return request<{ items: any[] }>('/measure/data');
-  },
-  getMeasureReport() {
-    return request<{ effectiveness: any[]; monthlyStats: any[]; measureTypeStats: any[] }>('/measure/report');
-  },
-  async uploadMeasureExcel(file: File) {
+  getMeasureData() { return request('/measure/data'); },
+  getMeasureReport() { return request('/measure/report'); },
+  async uploadMeasureExcel(file) {
     const token = localStorage.getItem('token');
     const form = new FormData();
     form.append('file', file);
-    const res = await fetch(`${API_BASE}/measure/upload`, {
+    const res = await fetch(API_BASE + '/measure/upload', {
       method: 'POST',
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      headers: token ? { Authorization: 'Bearer ' + token } : undefined,
       body: form,
     });
     if (!res.ok) {
       const text = await res.text();
-      throw new Error(text || res.statusText);
+      throw new Error(parseErrorMessage(text, res.statusText));
     }
-    return (await res.json()) as { message: string; count: number };
+    return await res.json();
   },
-  // ========== 注汽井数据 API ==========
-  getSteamInjectionData() {
-    return request<{ data: any; fileName: string | null; uploadedAt: string | null }>('/steam-injection/data');
-  },
-  async uploadSteamInjectionExcel(file: File) {
+  getSteamInjectionData() { return request('/steam-injection/data'); },
+  async uploadSteamInjectionExcel(file) {
     const token = localStorage.getItem('token');
     const form = new FormData();
     form.append('file', file);
-    const res = await fetch(`${API_BASE}/steam-injection/upload`, {
+    const res = await fetch(API_BASE + '/steam-injection/upload', {
       method: 'POST',
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      headers: token ? { Authorization: 'Bearer ' + token } : undefined,
       body: form,
     });
     if (!res.ok) {
       const text = await res.text();
-      throw new Error(text || res.statusText);
+      throw new Error(parseErrorMessage(text, res.statusText));
     }
-    return (await res.json()) as { message: string; count: number };
+    return await res.json();
   },
-  // ========== 对比分析数据 API ==========
   getComparisonData(page = 1, pageSize = 5000, all = false) {
-    return request<{ 
-      data: any[] | null; 
-      fileName: string | null; 
-      uploadedAt: string | null;
-      total: number;
-      page: number;
-      pageSize: number;
-      totalPages: number;
-    }>(`/comparison/data?page=${page}&pageSize=${pageSize}&all=${all}`);
+    return request('/comparison/data?page=' + page + '&pageSize=' + pageSize + '&all=' + all);
   },
-  getComparisonMeta() {
-    return request<{ fileName: string | null; uploadedAt: string | null; total: number }>('/comparison/meta');
-  },
-  async uploadComparisonExcel(file: File) {
+  getComparisonMeta() { return request('/comparison/meta'); },
+  async uploadComparisonExcel(file) {
     const token = localStorage.getItem('token');
     const form = new FormData();
     form.append('file', file);
-    const res = await fetch(`${API_BASE}/comparison/upload`, {
+    const res = await fetch(API_BASE + '/comparison/upload', {
       method: 'POST',
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      headers: token ? { Authorization: 'Bearer ' + token } : undefined,
       body: form,
     });
     if (!res.ok) {
       const text = await res.text();
-      throw new Error(text || res.statusText);
+      throw new Error(parseErrorMessage(text, res.statusText));
     }
-    return (await res.json()) as { message: string; count: number };
+    return await res.json();
   },
-  deleteComparisonData() {
-    return request<{ message: string }>('/comparison/data', { method: 'DELETE' });
+  deleteComparisonData() { return request('/comparison/data', { method: 'DELETE' }); },
+  getZhuchuanWells() { return request('/zhuchuan'); },
+  createZhuchuanWell(body) { return request('/zhuchuan', { method: 'POST', body: JSON.stringify(body) }); },
+  updateZhuchuanWell(id, body) { return request('/zhuchuan/' + id, { method: 'PATCH', body: JSON.stringify(body) }); },
+  deleteZhuchuanWell(id) { return request('/zhuchuan/' + id, { method: 'DELETE' }); },
+  
+  // ========== 新闻系统API ==========
+  // 获取新闻详情
+  getNewsDetail(id) { return request('/content/news/' + id); },
+  
+  // 评论相关
+  getNewsComments(newsId, page = 1, limit = 20) { 
+    return request('/news/' + newsId + '/comments?page=' + page + '&limit=' + limit); 
   },
-  // ========== 注窜井管理 API ==========
-  getZhuchuanWells() {
-    return request<{ items: any[] }>('/zhuchuan');
+  addNewsComment(newsId, content) { 
+    return request('/news/' + newsId + '/comments', { method: 'POST', body: JSON.stringify({ content }) }); 
   },
-  createZhuchuanWell(body: {
-    well_no: string;
-    block: string;
-    status: string;
-    start_date: string;
-    water_content: number;
-    oil_production: number;
-    liquid_production: number;
-    severity: string;
-    notes: string;
-  }) {
-    return request<{ message: string }>('/zhuchuan', {
+  deleteComment(commentId) { 
+    return request('/comments/' + commentId, { method: 'DELETE' }); 
+  },
+  getAdminComments(page = 1, limit = 20, newsId = null, search = '') {
+    let url = '/admin/comments?page=' + page + '&limit=' + limit;
+    if (newsId) url += '&newsId=' + newsId;
+    if (search) url += '&search=' + encodeURIComponent(search);
+    return request(url);
+  },
+  batchDeleteComments(ids) {
+    return request('/admin/comments/batch-delete', { method: 'POST', body: JSON.stringify({ ids }) });
+  },
+  
+  // 点赞相关
+  likeNews(newsId) { return request('/news/' + newsId + '/like', { method: 'POST' }); },
+  getNewsLikeStatus(newsId) { return request('/news/' + newsId + '/like-status'); },
+  likeComment(commentId) { return request('/comments/' + commentId + '/like', { method: 'POST' }); },
+  getCommentLikeStatus(commentId) { return request('/comments/' + commentId + '/like-status'); },
+  
+  // 媒体文件上传
+  async uploadMedia(file) {
+    const token = localStorage.getItem('token');
+    const form = new FormData();
+    form.append('file', file);
+    const res = await fetch(API_BASE + '/upload/media', {
       method: 'POST',
-      body: JSON.stringify(body),
+      headers: token ? { Authorization: 'Bearer ' + token } : undefined,
+      body: form,
     });
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(parseErrorMessage(text, res.statusText));
+    }
+    return await res.json();
   },
-  updateZhuchuanWell(id: number, body: any) {
-    return request<{ message: string }>(`/zhuchuan/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(body),
-    });
+  getMediaFiles(type = '', page = 1, limit = 20) {
+    let url = '/upload/media?page=' + page + '&limit=' + limit;
+    if (type) url += '&type=' + type;
+    return request(url);
   },
-  deleteZhuchuanWell(id: number) {
-    return request<{ message: string }>(`/zhuchuan/${id}`, { method: 'DELETE' });
-  },
-};
+  deleteMediaFile(id) { return request('/upload/media/' + id, { method: 'DELETE' }); },
 
+  // ========== 考勤系统API ==========
+  // 合并API - 一次获取所有考勤数据（推荐使用，减少请求次数）
+  getAttendanceAll() { return request('/attendance/all'); },
+  
+  // 成员管理
+  getAttendanceMembers() { return request('/attendance/members'); },
+  createAttendanceMember(body) { return request('/attendance/members', { method: 'POST', body: JSON.stringify(body) }); },
+  updateAttendanceMember(id, body) { return request('/attendance/members/' + id, { method: 'PATCH', body: JSON.stringify(body) }); },
+  deleteAttendanceMember(id) { return request('/attendance/members/' + id, { method: 'DELETE' }); },
+  
+  // 签到记录
+  getAttendanceRecords() { return request('/attendance/records'); },
+  saveAttendanceRecord(body) { return request('/attendance/records', { method: 'POST', body: JSON.stringify(body) }); },
+  
+  // 请假记录
+  getAttendanceLeaves() { return request('/attendance/leaves'); },
+  saveAttendanceLeave(body) { return request('/attendance/leaves', { method: 'POST', body: JSON.stringify(body) }); },
+  deleteAttendanceLeave(id) { return request('/attendance/leaves/' + id, { method: 'DELETE' }); },
+  
+  // 上井考核
+  getAttendanceWellDuties() { return request('/attendance/well-duties'); },
+  saveAttendanceWellDuty(body) { return request('/attendance/well-duties', { method: 'POST', body: JSON.stringify(body) }); },
+  deleteAttendanceWellDuty(id) { return request('/attendance/well-duties/' + id, { method: 'DELETE' }); },
+  async uploadWellDutyPhoto(file) {
+    const token = localStorage.getItem('token');
+    const form = new FormData();
+    form.append('photo', file);
+    const res = await fetch(API_BASE + '/attendance/well-duties/upload', {
+      method: 'POST',
+      headers: token ? { Authorization: 'Bearer ' + token } : undefined,
+      body: form,
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(parseErrorMessage(text, res.statusText));
+    }
+    return await res.json();
+  },
+  
+  // 值班记录
+  getAttendanceDuties() { return request('/attendance/duties'); },
+  saveAttendanceDuty(body) { return request('/attendance/duties', { method: 'POST', body: JSON.stringify(body) }); },
+  batchSaveAttendanceDuties(duties) { return request('/attendance/duties/batch', { method: 'POST', body: JSON.stringify({ duties }) }); },
+  deleteAttendanceDuty(id) { return request('/attendance/duties/' + id, { method: 'DELETE' }); },
+  
+  // 法定假日
+  getAttendanceHolidays() { return request('/attendance/holidays'); },
+  saveAttendanceHoliday(body) { return request('/attendance/holidays', { method: 'POST', body: JSON.stringify(body) }); },
+  batchSaveAttendanceHolidays(holidays) { return request('/attendance/holidays/batch', { method: 'POST', body: JSON.stringify({ holidays }) }); },
+  deleteAttendanceHoliday(id) { return request('/attendance/holidays/' + id, { method: 'DELETE' }); },
+  
+  // 调休补班
+  getAttendanceShifts() { return request('/attendance/shifts'); },
+  saveAttendanceShift(body) { return request('/attendance/shifts', { method: 'POST', body: JSON.stringify(body) }); },
+  batchSaveAttendanceShifts(shifts) { return request('/attendance/shifts/batch', { method: 'POST', body: JSON.stringify({ shifts }) }); },
+  deleteAttendanceShift(id) { return request('/attendance/shifts/' + id, { method: 'DELETE' }); },
+  
+  // 值班轮换顺序
+  getAttendanceRotationOrder() { return request('/attendance/rotation-order'); },
+  saveAttendanceRotationOrder(order) { return request('/attendance/rotation-order', { method: 'POST', body: JSON.stringify({ order }) }); },
+};

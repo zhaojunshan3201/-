@@ -43,6 +43,9 @@ Thumbs.db
 # Server specific
 server/uploads/*
 !server/uploads/.gitkeep
+server/*.db
+server/*.db-shm
+server/*.db-wal
 server/dist
 server/node_modules
 

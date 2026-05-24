@@ -1,0 +1,8 @@
+
+{
+  "name": "Oilfield Well Washing Simulator",
+  "description": "An interactive educational tool demonstrating the principles of positive and reverse well washing in oilfield operations, featuring real-time visual simulations and an AI technical assistant.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}

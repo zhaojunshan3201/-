@@ -1,0 +1,5 @@
+{
+  "name": "Heavy Oil Waterflooding Simulator",
+  "description": "An interactive simulation demonstrating the physics and engineering principles of waterflooding in depleted heavy oil reservoirs, featuring real-time fluid dynamics and AI-driven expert analysis.",
+  "requestFramePermissions": []
+}

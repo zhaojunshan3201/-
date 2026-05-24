@@ -1,5 +1,5 @@
 import express, { Request, Response } from 'express';
-import { pool } from '../db';
+import { getDb } from '../db';
 import { requireAuth, requireAdmin } from '../middleware/auth';
 import * as XLSX from 'xlsx';
 import multer from 'multer';
@@ -9,10 +9,11 @@ const router = express.Router();
 // 文件上传配置 - 使用内存存储以便直接读取buffer
 const excelUpload = multer({ storage: multer.memoryStorage() });
 
-// 获取措施井数据（用于生成报告）
-router.get('/data', requireAuth, async (_req: Request, res: Response) => {
+// 获取措施井数据（用于生成报告）- 公开访问
+router.get('/data', async (_req: Request, res: Response) => {
   try {
-    const [rows] = await pool.query(
+    const db = await getDb();
+    const rows = await db.all(
       'SELECT * FROM measure_tracking_data ORDER BY date DESC'
     );
     res.json({ items: rows });
@@ -21,12 +22,13 @@ router.get('/data', requireAuth, async (_req: Request, res: Response) => {
   }
 });
 
-// 获取措施井报告（聚合数据）
-router.get('/report', requireAuth, async (_req: Request, res: Response) => {
+// 获取措施井报告（聚合数据）- 公开访问
+router.get('/report', async (_req: Request, res: Response) => {
   try {
-    const [rows] = await pool.query(
+    const db = await getDb();
+    const rows = await db.all(
       'SELECT * FROM measure_tracking_data ORDER BY date DESC'
-    ) as any[];
+    );
 
     console.log(`[Measure Report] Total rows: ${rows.length}`);
     if (rows.length > 0) {
@@ -50,8 +52,9 @@ router.post('/upload', requireAuth, requireAdmin, excelUpload.single('file'), as
       return res.status(400).json({ error: '没有上传文件' });
     }
 
+    const db = await getDb();
     const buffer = req.file.buffer;
-    
+
     // 使用 UTF-8 编码读取 CSV/Excel
     const workbook = XLSX.read(buffer, { type: 'buffer', cellDates: true, codepage: 65001 });
     const sheetName = workbook.SheetNames[0];
@@ -69,7 +72,7 @@ router.post('/upload', requireAuth, requireAdmin, excelUpload.single('file'), as
     console.log('[Measure Upload] First row data:', firstRow);
 
     // 清空旧数据
-    await pool.query('DELETE FROM measure_tracking_data');
+    await db.run('DELETE FROM measure_tracking_data');
 
     // 插入新数据
     const insertPromises = jsonData.map((row, idx) => {
@@ -83,12 +86,12 @@ router.post('/upload', requireAuth, requireAdmin, excelUpload.single('file'), as
 
       const parseDate = (val: any) => {
         if (!val) return null;
-        
+
         // 如果是Date对象
         if (val instanceof Date && !isNaN(val.getTime())) {
           return val.toISOString().split('T')[0];
         }
-        
+
         // 如果是数字（Excel序列号）
         if (typeof val === 'number') {
           // Excel日期从1900-01-01开始，但有一个bug（1900年不是闰年）
@@ -98,41 +101,41 @@ router.post('/upload', requireAuth, requireAdmin, excelUpload.single('file'), as
             return date.toISOString().split('T')[0];
           }
         }
-        
+
         // 如果是字符串
         const str = String(val).trim();
         if (!str) return null;
-        
+
         // 尝试多种日期格式
         const date = new Date(str);
         if (!isNaN(date.getTime())) {
           return date.toISOString().split('T')[0];
         }
-        
+
         // 尝试 YYYY-MM-DD 格式
         if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
           return str;
         }
-        
+
         // 尝试 YYYY/MM/DD 格式
         if (/^\d{4}\/\d{2}\/\d{2}$/.test(str)) {
           return str.replace(/\//g, '-');
         }
-        
+
         return null;
       };
 
       // 尝试找到日期列
       let dateValue = null;
       const dateColumnNames = ['生产日期', 'date', '日期', '日期', 'Date', 'DATE'];
-      
+
       for (const colName of dateColumnNames) {
         if (row[colName]) {
           dateValue = parseDate(row[colName]);
           if (dateValue) break;
         }
       }
-      
+
       // 如果没有找到日期，使用当前日期
       if (!dateValue) {
         const today = new Date();
@@ -146,7 +149,7 @@ router.post('/upload', requireAuth, requireAdmin, excelUpload.single('file'), as
       const pumpDateValue = parseDate(row['本轮转抽日期'] || row['pumpDate']) || dateValue;
       const sightDateValue = parseDate(row['见油日期'] || row['sightDate']) || dateValue;
 
-      return pool.query(
+      return db.run(
         `INSERT INTO measure_tracking_data (
           well_name, date, liquid, oil, mix_oil, water_content, gas,
           station, block, note, effectiveness, pump_date, sight_date,
@@ -180,11 +183,11 @@ router.post('/upload', requireAuth, requireAdmin, excelUpload.single('file'), as
     // 过滤掉 null（跳过的行），只执行有效的 Promise
     const validPromises = insertPromises.filter(p => p !== null);
     const skippedCount = jsonData.length - validPromises.length;
-    
+
     console.log(`[Measure Upload] Total rows: ${jsonData.length}, Valid: ${validPromises.length}, Skipped: ${skippedCount}`);
     console.log(`[Measure Upload] insertPromises length: ${insertPromises.length}`);
     console.log(`[Measure Upload] validPromises length: ${validPromises.length}`);
-    
+
     if (validPromises.length > 0) {
       console.log(`[Measure Upload] Starting to insert ${validPromises.length} rows...`);
       try {
@@ -198,7 +201,7 @@ router.post('/upload', requireAuth, requireAdmin, excelUpload.single('file'), as
       console.warn(`[Measure Upload] No valid promises to execute!`);
     }
 
-    res.json({ 
+    res.json({
       message: `成功导入 ${validPromises.length} 条数据${skippedCount > 0 ? `，跳过 ${skippedCount} 条` : ''}`,
       count: validPromises.length,
       skipped: skippedCount
@@ -211,7 +214,7 @@ router.post('/upload', requireAuth, requireAdmin, excelUpload.single('file'), as
 // 数据处理函数
 function processMeasureData(data: any[]) {
   const effectivenessMap: Record<string, number> = { A: 0, B: 0, C: 0, D: 0 };
-  
+
   interface PumpAgg {
     count: number;
     steamSum: number;
@@ -226,7 +229,7 @@ function processMeasureData(data: any[]) {
   const getMonthStr = (val: any): string | null => {
     if (!val) return null;
     let d: Date | null = null;
-    
+
     if (val instanceof Date && !isNaN(val.getTime())) {
       d = val;
     } else if (typeof val === 'string') {
